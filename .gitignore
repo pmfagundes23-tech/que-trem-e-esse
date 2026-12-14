@@ -4,3 +4,5 @@ dist
 .env.local
 *.log
 .vercel
+database-debug.log
+firebase-debug.log
