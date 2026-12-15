@@ -101,6 +101,19 @@ export function Game({ code, uid, offset, onLeave }: Props) {
     )
   }
   if (!room) return <main className="home"><p className="waiting">Abrindo a escavação…</p></main>
+  if (!['lobby', 'rules', 'site', 'questions', 'museum', 'final'].includes(room.phase) || !room.sites) {
+    return (
+      <main className="home">
+        <div className="home-in">
+          <Logo />
+          <p>Essa sala é de uma versão antiga do jogo.</p>
+          <button className="b am" onClick={onLeave}>
+            Começar do zero
+          </button>
+        </div>
+      </main>
+    )
+  }
 
   const send = (inp: Input) => {
     startMusicIfOn()
@@ -205,8 +218,8 @@ function Header({
         {sound ? '♪' : '♪̸'}
         <span className="sr">{sound ? 'Som ligado' : 'Som desligado'}</span>
       </button>
-      <button className="icon-btn" onClick={onLeave} title="Sair da sala" aria-label="Sair da sala">
-        ⎋
+      <button className="b sm ghost restart" onClick={onLeave} title="Sair da sala e voltar ao início">
+        Sair
       </button>
     </header>
   )
