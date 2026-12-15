@@ -8,6 +8,9 @@ React + Vite + TypeScript, Firebase Realtime Database com login anônimo, public
 2. A turma abre o mesmo link (ou `link/?sala=CÓDIGO`), toca em **Entrar com código** e digita código e nome.
 3. Com todo mundo na sala, toque em **Começar**. O anfitrião joga também e tem o botão **Avançar** para pular cronômetros ou destravar o jogo.
 
+## Modo de teste com robôs
+Abra `link/?teste=1`, crie a sala e toque em **+ Adicionar robô** (até 4). Os robôs escolhem camada, escavam, às vezes aprontam, votam e escrevem o primeiro passo sozinhos. Sem o `?teste=1`, o botão não aparece.
+
 ## Firebase (uma vez só)
 - Authentication → Método de login → **Anônimo** ligado.
 - Realtime Database (europe-west1) → Regras → colar `database.rules.json` → Publicar.

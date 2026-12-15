@@ -76,9 +76,13 @@ export function startGame(room: Room, rng: () => number = Math.random): { update
   ord.forEach((uid, i) => (secrets[uid] = shuffled[i]))
   const decks: Record<string, string[]> = {}
   for (const l of LAYERS) decks[String(l)] = shuffle(CARDS.filter((c) => c.camada === l).map((c) => c.id), rng)
+  const botSecrets: Record<string, { type: SecretType; used: boolean }> = {}
+  for (const uid of ord) if (uid.startsWith('robo-')) botSecrets[uid] = { type: secrets[uid], used: false }
+  for (const uid of Object.keys(botSecrets)) delete secrets[uid]
   return {
     secrets,
     updates: {
+      botSecrets: Object.keys(botSecrets).length ? botSecrets : null,
       phase: 'tutorial',
       order: ord,
       turnIndex: 0,
@@ -326,4 +330,103 @@ export function report(room: Room): string {
     L.push(`- ${name(room, uid)}: ${s || '(não escreveu)'}`)
   }
   return L.join('\n')
+}
+
+/* ---------- Modo de teste: robôs (só com ?teste=1) ---------- */
+
+export const BOT_NAMES = ['Robô Zé', 'Robô Tonha', 'Robô Tião', 'Robô Dita']
+const BOT_STEPS = [
+  'Vou conversar com minha família sobre o que a gente quer guardar de memória.',
+  'Vou procurar uma iniciativa local que já testa isso e ajudar uma tarde por mês.',
+  'Vou ler as regras de privacidade dos aplicativos que eu uso, uai.',
+  'Vou levar esse assunto para a próxima reunião do condomínio.',
+]
+
+export function isBot(uid?: string) {
+  return !!uid && uid.startsWith('robo-')
+}
+
+export function botsIn(room: Room): string[] {
+  return order(room).filter(isBot)
+}
+
+/** Key that changes whenever a robot may need to act again. */
+export function botKey(room: Room): string {
+  return [room.phase, room.turnIndex, room.current?.revealed, room.interrupt?.by, room.interrupt?.stage].join('|')
+}
+
+function pick<T>(list: T[], rng: () => number): T {
+  return list[Math.floor(rng() * list.length)]
+}
+
+/** What the robots do, applied by the host. `since` = ms since botKey last changed. */
+export function botTick(room: Room, now: number, since: number, rng: () => number = Math.random): Updates | null {
+  const bots = botsIn(room)
+  if (bots.length === 0) return null
+  const turn = turnUid(room)
+  const botTurn = isBot(turn)
+  const cur = room.current
+  const it = room.interrupt
+  const secrets = room.botSecrets || {}
+  switch (room.phase) {
+    case 'chooseLayer':
+      if (botTurn && since > 2000) {
+        const ok = LAYERS.filter((l) => deck(room, l).length >= 3)
+        return ok.length ? drawLayer(room, pick(ok, rng)) : nextTurn(room)
+      }
+      return null
+    case 'dig':
+      if (botTurn && since > 1200) return applyInput(room, turn!, { kind: 'reveal' }, now, rng)
+      return null
+    case 'interpret':
+      // a robot "talks" for 8 seconds instead of 60
+      if (botTurn && since > 8000) return advance(room, now, rng)
+      return null
+    case 'interruptWindow': {
+      if (it || since < 3500 || since > 3900) return null
+      const ready = bots.filter((b) => b !== turn && secrets[b] && !secrets[b].used)
+      if (ready.length === 0 || rng() < 0.4) return null
+      const b = pick(ready, rng)
+      return { interrupt: { by: b, type: secrets[b].type, stage: 'choose' }, [`botSecrets/${b}/used`]: true }
+    }
+    case 'tremTrocado':
+      if (it && isBot(it.by) && it.stage === 'choose' && cur && since > 2500) {
+        const mine = findsOf(room, it.by)
+        return applySwap(room, { kind: 'swap', theirs: pick(cur.cards, rng), mine: mine.length ? pick(mine, rng) : null }, now, rng)
+      }
+      if (it && it.stage === 'explain' && botTurn && since > 6000) return advance(room, now, rng)
+      return null
+    case 'causo':
+      if (it && isBot(it.by) && cur) {
+        if (it.stage === 'choose' && since > 2500) return applyInput(room, it.by, { kind: 'causoCard', cardId: pick(cur.cards, rng) }, now, rng)
+        if (it.stage === 'tell' && since > 8000) return advance(room, now, rng)
+      }
+      return null
+    case 'causoVote': {
+      if (since < 1500) return null
+      const u: Updates = {}
+      for (const b of bots) if (!room.votes?.causo?.[b]) u[`votes/causo/${b}`] = rng() < 0.5 ? 'turn' : 'causo'
+      return Object.keys(u).length ? u : null
+    }
+    case 'dated':
+      if (botTurn && since > 7000) return nextTurn(room)
+      return null
+    case 'museumVote': {
+      if (since < 2500) return null
+      const ids = allFinds(room).map((f) => f.id)
+      const u: Updates = {}
+      for (const b of bots) if (room.votes?.museum?.[b] === undefined) u[`votes/museum/${b}`] = shuffle(ids, rng).slice(0, 3)
+      return Object.keys(u).length ? u : null
+    }
+    case 'firstStep': {
+      if (since < 3000) return null
+      const u: Updates = {}
+      bots.forEach((b, i) => {
+        if (!room.steps?.[b]) u[`steps/${b}`] = BOT_STEPS[i % BOT_STEPS.length]
+      })
+      return Object.keys(u).length ? u : null
+    }
+    default:
+      return null
+  }
 }

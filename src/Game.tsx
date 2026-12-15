@@ -13,6 +13,9 @@ import {
 import {
   advance,
   allFinds,
+  BOT_NAMES,
+  botKey,
+  botTick,
   arr,
   books,
   CARD_BY_ID,
@@ -30,6 +33,8 @@ import type { Room, SecretType } from './game/types'
 import { LAYERS } from './game/types'
 import { CardBack, CardView } from './components/CardView'
 import { Logo, Shovel } from './components/Logo'
+
+export const TEST_MODE = new URLSearchParams(location.search).has('teste')
 
 const TITLES: Record<Room['phase'], string> = {
   lobby: 'Sala de espera',
@@ -76,6 +81,7 @@ export function Game({ code, uid, offset, onLeave }: { code: string; uid: string
   const [err, setErr] = useState('')
   const roomRef = useRef<Room | null>(null)
   const busy = useRef(false)
+  const botSince = useRef<{ key: string; at: number }>({ key: '', at: 0 })
   const now = useNow(offset)
   const serverNow = () => Date.now() + offset
 
@@ -105,7 +111,10 @@ export function Game({ code, uid, offset, onLeave }: { code: string; uid: string
     const run = () => {
       const r = roomRef.current
       if (!r || busy.current) return
-      const u = hostTick(r, Date.now() + offset)
+      const t = Date.now() + offset
+      const key = botKey(r)
+      if (key !== botSince.current.key) botSince.current = { key, at: Date.now() }
+      const u = hostTick(r, t) || botTick(r, t, Date.now() - botSince.current.at)
       if (u) hostApply(u)
     }
     run()
@@ -275,6 +284,23 @@ function PhaseView(p: PhaseProps) {
             Link direto: <a href={link}>{link.replace(/^https?:\/\//, '')}</a>
           </p>
           <p className="lead">{n} de 5 arqueólogos na sala</p>
+          {isHost && TEST_MODE && (
+            <div className="test-box">
+              <b>Modo de teste</b>
+              <span>Os robôs jogam sozinhos. Você joga como professor e usa o Avançar quando quiser pular.</span>
+              <button
+                className="b tq"
+                disabled={n >= 5}
+                onClick={() => {
+                  const used = Object.keys(room.players || {}).filter((u) => u.startsWith('robo-')).length
+                  const id = `robo-${used + 1}`
+                  p.hostApply({ [`players/${id}`]: { name: BOT_NAMES[used % BOT_NAMES.length], joinedAt: Date.now(), online: true } })
+                }}
+              >
+                + Adicionar robô
+              </button>
+            </div>
+          )}
           {isHost ? (
             <>
               <button className="b am big" disabled={n < 2} onClick={p.start}>

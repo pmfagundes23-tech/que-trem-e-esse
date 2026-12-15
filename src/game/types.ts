@@ -88,6 +88,7 @@ export interface Room {
   }
   steps?: Record<string, string>
   museum?: MuseumState | null
+  botSecrets?: Record<string, { type: SecretType; used?: boolean }> | null
 }
 
 export const LAYERS = [2100, 2150, 2200, 2300] as const

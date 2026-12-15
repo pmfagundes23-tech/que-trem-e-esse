@@ -122,6 +122,7 @@ export default function App() {
               </button>
             </div>
             <span className="small">2 a 5 arqueólogos · uns 10 minutos · no notebook ou no celular</span>
+            {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a sala e adicione robôs</span>}
           </>
         )}
         {view !== 'home' && (
