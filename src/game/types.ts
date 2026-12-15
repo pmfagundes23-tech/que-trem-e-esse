@@ -89,11 +89,26 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 5
 
 export const QUESTIONS: { t: string; dica: string }[] = [
-  { t: 'Como viviam?', dica: 'Imaginem um dia comum nesse mundo, de manhã até a noite.' },
-  { t: 'Quem usava?', dica: 'Que tipo de pessoa tinha esses objetos? E quem não tinha?' },
-  { t: 'O que aconteceu antes para o mundo chegar aqui?', dica: 'Voltem do achado até o seu tempo. Que passos, decisões ou acidentes vieram no caminho?' },
-  { t: 'Quem ganha e quem perde nesse futuro?', dica: 'Pensem também em quem ficou de fora: pessoas, bichos, rios, florestas.' },
-  { t: 'O que vocês fariam hoje para chegar lá, ou para evitar?', dica: 'Um passo pequeno, que caberia na semana que vem.' },
+  {
+    t: 'Como vivia a gente que usava essas coisas?',
+    dica: 'Imaginem um dia comum de quem tinha esses objetos em casa. O que fazia de manhã? Com quem conversava?',
+  },
+  {
+    t: 'O que aconteceu antes para o mundo chegar aqui?',
+    dica: 'Voltem do achado até o seu tempo. Que passos, decisões ou acidentes vieram no caminho?',
+  },
+  {
+    t: 'Quem ganha e quem perde nesse futuro?',
+    dica: 'Tem alguém que ficou de fora? Quem manda nesses objetos? Pensem também em bichos, rios e florestas.',
+  },
+  {
+    t: 'Vocês gostariam de viver nesse futuro?',
+    dica: 'Cada um responde por si. Não precisa haver acordo: discordar também é um achado.',
+  },
+  {
+    t: 'O que vocês fariam hoje para chegar lá, ou para evitar?',
+    dica: 'Um passo pequeno, que caberia na semana que vem. Quem faria? Onde?',
+  },
 ]
 
 export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[] = [
