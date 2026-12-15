@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
 import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report } from './game/logic'
@@ -189,7 +190,8 @@ function Header({
           ↺ Recomeçar
         </button>
       )}
-      {ask && (
+      {/* On <body>: the header's blur would trap a fixed overlay inside the header box. */}
+      {ask && createPortal(
         <div className="overlay" onClick={() => setAsk(false)}>
           <div className="confirm" onClick={(e) => e.stopPropagation()}>
             <h2>Recomeçar a escavação?</h2>
@@ -209,7 +211,8 @@ function Header({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       <button className="icon-btn" onClick={onSound} aria-label={sound ? 'Desligar o som' : 'Ligar o som'} title={sound ? 'Som ligado' : 'Som desligado'}>
         {sound ? '♪' : '♪̸'}
