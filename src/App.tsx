@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { createRoom, ensureSignedIn, fetchRoom, joinRoom, watchServerOffset, watchUser } from './firebase'
 import { Logo } from './components/Logo'
-import { Game } from './Game'
+import { Game, RuleArt } from './Game'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 const SESSION_KEY = 'qte-sala'
 const NAME_KEY = 'qte-nome'
 
-type View = 'home' | 'create' | 'join'
+type View = 'home' | 'create' | 'join' | 'howto'
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -138,6 +138,9 @@ export default function App() {
                 Entrar com código
               </button>
             </div>
+            <button className="b tq-soft" onClick={() => setView('howto')}>
+              Como jogar?
+            </button>
             {lastRoom && (
               <button className="b ghost sm" onClick={() => setCode(lastRoom)}>
                 Voltar para a sala {lastRoom}
@@ -145,10 +148,12 @@ export default function App() {
             )}
             <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
             <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
+            <p className="vies">O nome é um carinho à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
             {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
           </>
         )}
-        {view !== 'home' && (
+        {view === 'howto' && <HowTo onBack={() => setView('home')} />}
+        {view !== 'home' && view !== 'howto' && (
           <form
             className="form"
             onSubmit={(e) => {
@@ -197,5 +202,37 @@ export default function App() {
         )}
       </div>
     </main>
+  )
+}
+
+function HowTo({ onBack }: { onBack: () => void }) {
+  const steps: { t: string; txt: string; art?: 'dig' | 'c14' | 'museum' }[] = [
+    { t: 'Quem conduz cria a expedição', txt: 'Toque em Criar expedição e mostre o código, o QR code ou o link para a turma. Funciona no notebook e no celular.' },
+    { t: 'A turma entra', txt: 'Cada pessoa aponta a câmera para o QR code ou abre o link e digita só o nome. De 2 a 5 arqueólogos, todos juntos, sem turnos.' },
+    { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Desenterrem de 3 a 5 achados.', art: 'dig' },
+    { t: 'Leiam e datem com Carbono 14', txt: 'Leiam a ficha em voz alta e tentem adivinhar o que era. O Carbono 14 revela o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
+    { t: 'Conversem', txt: 'Cinco perguntas ajudam a imaginar como era viver nesse futuro. É tudo por voz: ninguém precisa escrever.' },
+    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro que queremos ou Futuro que evitamos. No fim, dá para copiar o relatório da escavação.', art: 'museum' },
+  ]
+  return (
+    <section className="howto">
+      <h2>Como jogar</h2>
+      <p className="small">Uns 15 minutos. O botão Avançar fica sempre embaixo; ↺ Recomeçar e Sair ficam no topo.</p>
+      <ol>
+        {steps.map((s, i) => (
+          <li key={i}>
+            <span className="howto-n">{i + 1}</span>
+            <div>
+              <b>{s.t}</b>
+              <p>{s.txt}</p>
+            </div>
+            {s.art && <RuleArt kind={s.art} />}
+          </li>
+        ))}
+      </ol>
+      <button className="b am" onClick={onBack}>
+        Entendi, vamos lá
+      </button>
+    </section>
   )
 }

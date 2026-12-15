@@ -356,7 +356,7 @@ function Lobby({ room, uid, isHost, now }: { room: Room; uid: string; isHost: bo
 
 // ---------- rules ----------
 
-function RuleArt({ kind }: { kind: 'dig' | 'c14' | 'museum' }) {
+export function RuleArt({ kind }: { kind: 'dig' | 'c14' | 'museum' }) {
   if (kind === 'dig')
     return (
       <svg viewBox="0 0 240 160" className="rule-art" aria-hidden="true">
@@ -820,6 +820,7 @@ function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: 
         )}
       </div>
       <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
+      <p className="vies">O nome é um carinho à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
       <p className="small">O relatório traz os achados, os sinais de hoje e as fontes. Dá para colar num e-mail ou no trabalho.</p>
       {viewer}
     </section>
