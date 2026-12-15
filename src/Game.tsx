@@ -142,7 +142,7 @@ export function Game({ code, uid, offset, onLeave }: Props) {
         {room.phase === 'site' && <Site room={room} uid={uid} send={send} />}
         {room.phase === 'questions' && <Questions room={room} />}
         {room.phase === 'museum' && <Museum room={room} send={send} />}
-        {room.phase === 'final' && <Final room={room} isHost={isHost} send={send} />}
+        {room.phase === 'final' && <Final room={room} isHost={isHost} onLeave={onLeave} />}
       </main>
       <BottomBar room={room} uid={uid} isHost={isHost} send={send} />
     </div>
@@ -185,7 +185,7 @@ function Header({
         ))}
       </div>
       <span className="room-code">sala {room.code}</span>
-      {room.phase !== 'lobby' && (
+      {room.phase !== 'lobby' && room.phase !== 'final' && (
         <button className="b sm ghost restart" onClick={() => setAsk(true)}>
           ↺ Recomeçar
         </button>
@@ -755,7 +755,7 @@ function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
 
 // ---------- final ----------
 
-function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: Input) => void }) {
+function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave: () => void }) {
   const dug = dugOf(room)
   const [copied, setCopied] = useState(false)
   const [view, viewer] = useViewer()
@@ -813,11 +813,9 @@ function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: 
         >
           {copied ? 'Relatório copiado!' : 'Copiar relatório da escavação'}
         </button>
-        {isHost && (
-          <button className="b am" onClick={() => send({ kind: 'again' })}>
-            Nova escavação com a mesma equipe
-          </button>
-        )}
+        <button className="b am" onClick={onLeave}>
+          {isHost ? 'Nova expedição' : 'Voltar ao início'}
+        </button>
       </div>
       <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
       <p className="vies">O nome é um carinho à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
