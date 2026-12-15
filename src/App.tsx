@@ -36,7 +36,8 @@ export default function App() {
     if (new URLSearchParams(location.search).get('sala')) setView('join')
   }, [])
 
-  // Came back through the link: resume the room if this device is in it.
+  // A reload always lands on the start screen; the last room is offered as a button, never reopened by itself.
+  const [lastRoom, setLastRoom] = useState<string | null>(null)
   useEffect(() => {
     if (!authReady || !user || code) return
     const saved = localStorage.getItem(SESSION_KEY)
@@ -44,7 +45,7 @@ export default function App() {
     fetchRoom(saved)
       .then((r) => {
         const v2 = r && r.sites && ['lobby', 'rules', 'site', 'questions', 'museum', 'final'].includes(r.phase)
-        if (r && v2 && r.players?.[user.uid]) setCode(saved)
+        if (r && v2 && r.players?.[user.uid]) setLastRoom(saved)
         else localStorage.removeItem(SESSION_KEY)
       })
       .catch(() => localStorage.removeItem(SESSION_KEY))
@@ -101,6 +102,7 @@ export default function App() {
 
   function leave() {
     localStorage.removeItem(SESSION_KEY)
+    setLastRoom(null)
     setCode(null)
     setView('home')
     const q = new URLSearchParams(location.search)
@@ -136,6 +138,11 @@ export default function App() {
                 Entrar com código
               </button>
             </div>
+            {lastRoom && (
+              <button className="b ghost sm" onClick={() => setCode(lastRoom)}>
+                Voltar para a sala {lastRoom}
+              </button>
+            )}
             <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
             {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
           </>
