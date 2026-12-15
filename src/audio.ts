@@ -20,7 +20,7 @@ function ensure() {
   master.gain.value = soundOn() ? 0.9 : 0
   master.connect(ctx.destination)
   music = ctx.createGain()
-  music.gain.value = 0.28
+  music.gain.value = 0.32
   music.connect(master)
   return ctx
 }
@@ -34,6 +34,39 @@ export function setSound(on: boolean) {
   if (on) startMusic()
 }
 
+// A minor-ish, calm progression in a low register (frequencies in Hz).
+const CHORDS = [
+  [110, 164.81, 220, 261.63],
+  [87.31, 130.81, 174.61, 220],
+  [98, 146.83, 196, 246.94],
+  [82.41, 123.47, 164.81, 196],
+]
+const PLINK = [440, 523.25, 587.33, 659.25, 783.99, 880]
+
+function pad(c: AudioContext, freqs: number[], t: number, dur: number) {
+  const g = c.createGain()
+  const f = c.createBiquadFilter()
+  f.type = 'lowpass'
+  f.frequency.value = 700
+  f.Q.value = 0.4
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(0.11, t + dur * 0.35)
+  g.gain.linearRampToValueAtTime(0, t + dur)
+  f.connect(g)
+  g.connect(music!)
+  for (const fr of freqs) {
+    for (const det of [-4, 4]) {
+      const o = c.createOscillator()
+      o.type = 'triangle'
+      o.frequency.value = fr
+      o.detune.value = det
+      o.connect(f)
+      o.start(t)
+      o.stop(t + dur + 0.1)
+    }
+  }
+}
+
 function plink(c: AudioContext, t: number, fr: number, vol = 0.05, out: AudioNode = music!) {
   const o = c.createOscillator()
   const g = c.createGain()
@@ -43,9 +76,9 @@ function plink(c: AudioContext, t: number, fr: number, vol = 0.05, out: AudioNod
   o.frequency.value = fr
   g.gain.setValueAtTime(0, t)
   g.gain.linearRampToValueAtTime(vol, t + 0.02)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6)
-  d.delayTime.value = 0.29
-  fb.gain.value = 0.3
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2)
+  d.delayTime.value = 0.42
+  fb.gain.value = 0.35
   o.connect(g)
   g.connect(out)
   g.connect(d)
@@ -53,51 +86,7 @@ function plink(c: AudioContext, t: number, fr: number, vol = 0.05, out: AudioNod
   fb.connect(d)
   d.connect(out)
   o.start(t)
-  o.stop(t + 1.8)
-}
-
-// Upbeat "discovery" loop: C – G – Am – F, ~104 BPM, plucked arpeggios, bass, light shaker and bells.
-const BPM = 104
-const PROG: { root: number; notes: number[] }[] = [
-  { root: 65.41, notes: [261.63, 329.63, 392, 523.25] },
-  { root: 98, notes: [246.94, 293.66, 392, 493.88] },
-  { root: 110, notes: [220, 261.63, 329.63, 440] },
-  { root: 87.31, notes: [220, 261.63, 349.23, 440] },
-]
-const MELODY = [523.25, 587.33, 659.25, 783.99, 880, 1046.5]
-
-function pluck(c: AudioContext, t: number, fr: number, vol: number, len = 0.35, type: OscillatorType = 'triangle') {
-  const o = c.createOscillator()
-  const g = c.createGain()
-  o.type = type
-  o.frequency.value = fr
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.008)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  o.connect(g)
-  g.connect(music!)
-  o.start(t)
-  o.stop(t + len + 0.05)
-}
-
-let shakerBuf: AudioBuffer | null = null
-function shaker(c: AudioContext, t: number, vol: number) {
-  if (!shakerBuf) {
-    shakerBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.06), c.sampleRate)
-    const d = shakerBuf.getChannelData(0)
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
-  }
-  const src = c.createBufferSource()
-  const f = c.createBiquadFilter()
-  const g = c.createGain()
-  src.buffer = shakerBuf
-  f.type = 'highpass'
-  f.frequency.value = 6000
-  g.gain.value = vol
-  src.connect(f)
-  f.connect(g)
-  g.connect(music!)
-  src.start(t)
+  o.stop(t + 2.4)
 }
 
 export function startMusic() {
@@ -105,27 +94,21 @@ export function startMusic() {
   if (!c || started) return
   if (c.state === 'suspended') c.resume()
   started = true
-  const eighth = 60 / BPM / 2
-  let n = 0
+  let i = 0
   let next = c.currentTime + 0.1
-  const ARP = [0, 1, 2, 3, 2, 1, 2, 3]
+  const DUR = 8
   const schedule = () => {
-    while (next < c.currentTime + 1.5) {
-      const bar = Math.floor(n / 8) % PROG.length
-      const pos = n % 8
-      const ch = PROG[bar]
-      pluck(c, next, ch.notes[ARP[pos]], pos % 2 ? 0.05 : 0.08)
-      if (pos === 0 || pos === 4) pluck(c, next, ch.root, 0.22, 0.5, 'sine')
-      if (pos === 6) pluck(c, next, ch.root * 2, 0.08, 0.2, 'sine')
-      if (pos % 2 === 1) shaker(c, next, 0.12)
-      if (Math.floor(n / 32) % 2 === 1 && (pos === 0 || pos === 3 || pos === 6) && Math.random() < 0.7)
-        plink(c, next, MELODY[Math.floor(Math.random() * MELODY.length)], 0.035)
-      next += eighth
-      n++
+    while (next < c.currentTime + DUR * 1.5) {
+      pad(c, CHORDS[i % CHORDS.length], next, DUR + 2)
+      for (let k = 0; k < 3; k++) {
+        if (Math.random() < 0.6) plink(c, next + 1 + Math.random() * (DUR - 2), PLINK[Math.floor(Math.random() * PLINK.length)])
+      }
+      next += DUR
+      i++
     }
   }
   schedule()
-  timer = window.setInterval(schedule, 400)
+  timer = window.setInterval(schedule, 2000)
 }
 
 export function stopMusic() {
@@ -158,11 +141,9 @@ export function sfx(kind: Sfx) {
   if (c.state === 'suspended') c.resume()
   const t = c.currentTime + 0.01
   if (kind === 'dig') {
-    noise(c, t, 0.25, 500, 0.6)
-    noise(c, t + 0.28, 0.25, 420, 0.5)
-    noise(c, t + 0.56, 0.35, 380, 0.6)
+    noise(c, t, 0.22, 420, 0.18)
   } else if (kind === 'reveal') {
-    ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => plink(c, t + i * 0.09, f, 0.08, master!))
+    ;[659.25, 783.99].forEach((f, i) => plink(c, t + i * 0.12, f, 0.035, master!))
   } else if (kind === 'c14') {
     const o = c.createOscillator()
     const g = c.createGain()

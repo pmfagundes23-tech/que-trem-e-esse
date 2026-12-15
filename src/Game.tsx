@@ -80,7 +80,7 @@ export function Game({ code, uid, offset, onLeave }: Props) {
     if (!p || !room) return
     if (room.open?.id && room.open.id !== p.open?.id && !room.open.dated) {
       sfx('dig')
-      setTimeout(() => sfx('reveal'), 700)
+      setTimeout(() => sfx('reveal'), 300)
     }
     if (room.open?.dated && !p.open?.dated && room.open.id === p.open?.id) sfx('c14')
     if (JSON.stringify(room.museum || {}) !== JSON.stringify(p.museum || {})) sfx('place')
