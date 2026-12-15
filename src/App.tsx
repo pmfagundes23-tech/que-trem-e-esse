@@ -18,6 +18,7 @@ export default function App() {
   const [nameInput, setNameInput] = useState(() => localStorage.getItem(NAME_KEY) || '')
   const [codeInput, setCodeInput] = useState(() => new URLSearchParams(location.search).get('sala') || '')
   const [busy, setBusy] = useState(false)
+  const codeFromLink = /^\d{4}$/.test(new URLSearchParams(location.search).get('sala') || '')
   const [error, setError] = useState('')
 
   useEffect(
@@ -25,7 +26,7 @@ export default function App() {
       watchUser((u) => {
         setUser(u)
         if (u) setAuthReady(true)
-        else ensureSignedIn().catch(() => setError('Não consegui conectar. Confere a internet e recarrega a página.'))
+        else ensureSignedIn().catch(() => setError('Não consegui conectar. Confira a internet e recarregue a página.'))
       }),
     [],
   )
@@ -51,7 +52,7 @@ export default function App() {
 
   async function handleCreate() {
     const n = nameInput.trim()
-    if (!n) return setError('Digita seu nome primeiro, uai.')
+    if (!n) return setError('Digite seu nome primeiro.')
     setBusy(true)
     setError('')
     try {
@@ -62,7 +63,7 @@ export default function App() {
       setCode(c)
     } catch (e) {
       console.error(e)
-      setError('Não deu para criar a sala. Confere a internet e tenta de novo.')
+      setError('Não deu para criar a sala. Confira a internet e tente de novo.')
     } finally {
       setBusy(false)
     }
@@ -72,16 +73,16 @@ export default function App() {
     const n = nameInput.trim()
     const c = codeInput.trim()
     if (!/^\d{4}$/.test(c)) return setError('O código tem 4 números.')
-    if (!n) return setError('Digita seu nome primeiro, uai.')
+    if (!n) return setError('Digite seu nome primeiro.')
     setBusy(true)
     setError('')
     try {
       const u = await ensureSignedIn()
       const r = await fetchRoom(c)
-      if (!r) throw new Error('Não achei essa sala. Confere o código, sô.')
+      if (!r) throw new Error('Não achei essa sala. Confira o código.')
       const already = !!r.players?.[u.uid]
       if (!already) {
-        if (r.phase !== 'lobby') throw new Error('Esse jogo já começou. Pede para o anfitrião abrir outra sala.')
+        if (r.phase !== 'lobby') throw new Error('Essa expedição já começou. Peça para quem criou abrir outra sala.')
         if (Object.keys(r.players || {}).length >= 5) throw new Error('A sala já está cheia: 5 arqueólogos.')
         await joinRoom(c, u.uid, n.slice(0, 24), now())
       }
@@ -90,7 +91,7 @@ export default function App() {
       setCode(c)
     } catch (e) {
       console.error(e)
-      setError(e instanceof Error && e.message.length < 120 && !e.message.includes('PERMISSION') ? e.message : 'Não deu para entrar. Confere o código e a internet.')
+      setError(e instanceof Error && e.message.length < 120 && !e.message.includes('PERMISSION') ? e.message : 'Não deu para entrar. Confira o código e a internet.')
     } finally {
       setBusy(false)
     }
@@ -107,22 +108,26 @@ export default function App() {
   return (
     <main className="home">
       <div className="home-in">
-        <Logo />
+        <p className="dept">Museu do Futuro · Departamento de Escavações</p>
+        <div className="pedestal">
+          <Logo />
+        </div>
         {view === 'home' && (
           <>
             <p className="welcome">
-              Bem-vindos ao ano 3000, arqueólogos. A humanidade deixou muita coisa pra trás… <b>bora descobrir que trem é esse?</b>
+              Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Desenterrem os achados, datem com <b>Carbono 14</b> e decidam
+              juntos o que merece ir para o museu.
             </p>
             <div className="btns">
               <button className="b am" onClick={() => { setError(''); setView('create') }}>
-                Criar sala
+                Criar expedição
               </button>
               <button className="b tq" onClick={() => { setError(''); setView('join') }}>
                 Entrar com código
               </button>
             </div>
-            <span className="small">2 a 5 arqueólogos · uns 10 minutos · no notebook ou no celular</span>
-            {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a sala e adicione robôs</span>}
+            <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
+            {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
           </>
         )}
         {view !== 'home' && (
@@ -134,8 +139,8 @@ export default function App() {
               else handleJoin()
             }}
           >
-            <h2>{view === 'create' ? 'Criar sala' : 'Entrar na escavação'}</h2>
-            {view === 'join' && (
+            <h2>{view === 'create' ? 'Criar expedição' : `Entrar na expedição${codeFromLink ? ' ' + codeInput : ''}`}</h2>
+            {view === 'join' && !codeFromLink && (
               <label>
                 Código da sala
                 <input
@@ -154,19 +159,20 @@ export default function App() {
               <input
                 maxLength={24}
                 autoComplete="nickname"
-                placeholder="Como a turma te chama?"
+                placeholder="Como a turma chama você?"
+                autoFocus
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
               />
             </label>
-            {view === 'create' && <p className="small">Quem cria a sala é o anfitrião: joga igual a todo mundo e ainda tem o botão Avançar.</p>}
+            {view === 'create' && <p className="small">Quem cria a expedição joga junto e mostra o código para a turma entrar.</p>}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="btns">
               <button type="button" className="b ghost" onClick={() => setView('home')} disabled={busy}>
                 Voltar
               </button>
               <button type="submit" className={`b ${view === 'create' ? 'am' : 'tq-fill'}`} disabled={busy || !authReady}>
-                {busy ? 'Só um tiquinho…' : view === 'create' ? 'Criar sala' : 'Entrar'}
+                {busy ? 'Só um instante…' : view === 'create' ? 'Criar expedição' : 'Entrar'}
               </button>
             </div>
           </form>

@@ -7,12 +7,11 @@ import {
   onDisconnect,
   onValue,
   ref,
-  runTransaction,
   set,
   update,
 } from 'firebase/database'
-import type { Input, Room, SecretType } from './game/types'
-import type { Updates } from './game/logic'
+import type { Input, Room } from './game/types'
+import { startRoomFields, type Updates } from './game/logic'
 
 // Public web config (it identifies the project; access is controlled by the security rules).
 const env = import.meta.env
@@ -58,14 +57,6 @@ export function watchRoom(code: string, cb: (r: Room | null) => void, onError?: 
   )
 }
 
-export function watchSecret(code: string, uid: string, cb: (s: { type: SecretType; used?: boolean } | null) => void) {
-  return onValue(
-    ref(db, `secrets/${code}/${uid}`),
-    (s) => cb(s.val()),
-    () => cb(null),
-  )
-}
-
 const DAY = 24 * 60 * 60 * 1000
 
 export async function createRoom(uid: string, playerName: string, now: number): Promise<string> {
@@ -79,12 +70,14 @@ export async function createRoom(uid: string, playerName: string, now: number): 
       hostId: uid,
       createdAt: now,
       phase: 'lobby',
+      step: 0,
+      ...startRoomFields(),
       players: { [uid]: { name: playerName, joinedAt: now, online: true } },
     }
     await set(ref(db, `rooms/${code}`), room)
     return code
   }
-  throw new Error('Não consegui gerar um código de sala. Tenta de novo, sô.')
+  throw new Error('Não consegui gerar um código de sala. Tente de novo.')
 }
 
 export async function fetchRoom(code: string): Promise<Room | null> {
@@ -114,41 +107,7 @@ export function roomUpdate(code: string, u: Updates) {
   return update(ref(db), full)
 }
 
-export async function writeSecrets(code: string, secrets: Record<string, SecretType>) {
-  const full: Record<string, unknown> = {}
-  for (const [uid, type] of Object.entries(secrets)) full[`secrets/${code}/${uid}`] = { type, used: false }
-  await update(ref(db), full)
-}
-
 export function sendInput(code: string, uid: string, input: Input) {
-  return set(ref(db, `rooms/${code}/input/${uid}`), { ...input, at: Date.now() })
-}
-
-export function vote(code: string, kind: 'causo' | 'museum', uid: string, value: unknown) {
-  return set(ref(db, `rooms/${code}/votes/${kind}/${uid}`), value)
-}
-
-export function writeStep(code: string, uid: string, text: string) {
-  return set(ref(db, `rooms/${code}/steps/${uid}`), text)
-}
-
-/** First valid "Usar agora!" wins: a transaction on the room's interrupt slot. */
-export async function claimInterrupt(code: string, uid: string, type: SecretType): Promise<boolean> {
-  try {
-    const res = await runTransaction(
-      ref(db, `rooms/${code}/interrupt`),
-      (cur) => {
-        if (cur) return undefined
-        return { by: uid, type, stage: 'choose' }
-      },
-      { applyLocally: false },
-    )
-    if (res.committed) {
-      await set(ref(db, `secrets/${code}/${uid}/used`), true)
-      return true
-    }
-    return false
-  } catch {
-    return false
-  }
+  const n = Math.random().toString(36).slice(2, 10)
+  return set(ref(db, `rooms/${code}/input/${uid}`), { ...input, n, at: Date.now() })
 }

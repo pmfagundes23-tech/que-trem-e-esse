@@ -3,13 +3,17 @@
 Microjogo cooperativo de futuros para 2 a 5 arqueólogos do ano 3000, jogado online pelo mesmo link.
 React + Vite + TypeScript, Firebase Realtime Database com login anônimo, publicado na Vercel.
 
-## Como o professor começa uma sala
-1. Abra o link do jogo, toque em **Criar sala** e digite o nome. Aparece um código de 4 números.
-2. A turma abre o mesmo link (ou `link/?sala=CÓDIGO`), toca em **Entrar com código** e digita código e nome.
-3. Com todo mundo na sala, toque em **Começar**. O anfitrião joga também e tem o botão **Avançar** para pular cronômetros ou destravar o jogo.
+## Como o professor começa uma expedição
+1. Abra o link do jogo, toque em **Criar expedição** e digite o nome. Aparecem o código da sala, um QR code e o link.
+2. A turma aponta a câmera para o QR code ou abre o link `link/?sala=CÓDIGO`: só precisa digitar o nome.
+3. Com 2 a 5 arqueólogos, toque em **Começar a expedição**. Daí em diante não há turnos: qualquer um pode tocar em **Avançar**, escolher a camada, cavar, datar e montar o museu.
+
+## Fluxo (versão 2)
+Regras em 3 telas → corte do solo com as camadas 2100, 2200, 2300 e 2500 (8 achados cada, embaralhados) → o grupo escolhe a camada e desenterra de 3 a 5 achados; cada ficha abre para todos, e o **Carbono 14** revela o sinal de hoje com a fonte → 5 perguntas para imaginar o futuro (conversa por voz, sem digitar) → museu: arrastar (ou tocar) cada achado para **Futuro que queremos** ou **Futuro que evitamos** → exposição final com relatório para copiar. Música ambiente e efeitos gerados no navegador, com botão ♪ para desligar.
+As fichas estão em `src/data/cards.json`; as fotos entram em `public/cards/NNN.jpg` (sem a foto, aparece uma imagem provisória).
 
 ## Modo de teste com robôs
-Abra `link/?teste=1`, crie a sala e toque em **+ Adicionar robô** (até 4). Os robôs escolhem camada, escavam, às vezes aprontam, votam e escrevem o primeiro passo sozinhos. Sem o `?teste=1`, o botão não aparece.
+Abra `link/?teste=1`, crie a expedição e toque em **+ Adicionar robô** (até 4). Quando ninguém mexe por 5 segundos, um robô faz uma coisa: escolhe camada, cava, data, fecha a ficha ou põe um achado no museu. Os robôs não avançam de tela. Sem o `?teste=1`, o botão não aparece.
 
 ## Firebase (uma vez só)
 - Authentication → Método de login → **Anônimo** ligado.

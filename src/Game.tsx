@@ -1,784 +1,743 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import QRCode from 'qrcode'
+import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
+import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report } from './game/logic'
 import {
-  claimInterrupt,
-  roomUpdate,
-  sendInput,
-  setupPresence,
-  vote,
-  watchRoom,
-  watchSecret,
-  writeSecrets,
-  writeStep,
-} from './firebase'
-import {
-  advance,
-  allFinds,
-  BOT_NAMES,
-  botKey,
-  botTick,
-  arr,
-  books,
-  CARD_BY_ID,
-  deck,
-  findsOf,
-  hostTick,
-  name,
-  order,
-  pickTie,
-  report,
-  startGame,
-  turnUid,
-} from './game/logic'
-import type { Room, SecretType } from './game/types'
-import { LAYERS } from './game/types'
-import { CardBack, CardView } from './components/CardView'
+  LAYER_INFO,
+  LAYERS,
+  MAX_FINDS,
+  MAX_PLAYERS,
+  MIN_FINDS,
+  QUESTIONS,
+  RULES,
+  type Input,
+  type Room,
+  type Wing,
+} from './game/types'
 import { Logo, Shovel } from './components/Logo'
+import { Ficha, FichaEnterrada, MiniCard } from './components/Ficha'
+import { setSound, sfx, soundOn, startMusic } from './audio'
 
-export const TEST_MODE = new URLSearchParams(location.search).has('teste')
+const TEST_MODE = new URLSearchParams(location.search).has('teste')
+const COLORS = ['#F2A541', '#3FC1C9', '#e58f7a', '#b8c98a', '#c9a7e8']
 
-const TITLES: Record<Room['phase'], string> = {
-  lobby: 'Sala de espera',
-  tutorial: 'Como jogar',
-  chooseLayer: 'Escolha da camada',
-  dig: 'Escavação',
-  interpret: 'Interpretação',
-  interruptWindow: 'Alguém vai aprontar?',
-  tremTrocado: 'Trem Trocado!',
-  causo: 'Causo!',
-  causoVote: 'Qual história vai para os livros?',
-  dated: 'Carbono 14',
-  museumVote: 'Museu do Futuro',
-  museumTiebreak: 'Desempate do museu',
-  firstStep: 'O primeiro passo hoje',
-  final: 'Encerramento',
-}
+type Props = { code: string; uid: string; offset: number; onLeave: () => void }
 
-const SECRET_INFO: Record<SecretType, { title: string; quote: string; text: string }> = {
-  trem: {
-    title: 'Trem Trocado',
-    quote: 'Uai, isso aí veio parar na escavação errada!',
-    text: 'Troque um dos seus achados com um dos achados do jogador da vez. Ele tem 15 segundos para explicar como aquele trem foi parar na civilização dele. Se você ainda não escavou nada, o achado trocado vem de uma camada sorteada.',
-  },
-  causo: {
-    title: 'Causo',
-    quote: 'Não foi bem assim, não, sô…',
-    text: 'Conte a sua versão de para que servia um dos achados do jogador da vez. Todo mundo vota em qual história vai para os livros: a dele ou o seu causo.',
-  },
-}
-
-function useNow(offset: number) {
-  const [now, setNow] = useState(() => Date.now() + offset)
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now() + offset), 250)
-    return () => clearInterval(t)
-  }, [offset])
-  return now
-}
-
-export function Game({ code, uid, offset, onLeave }: { code: string; uid: string; offset: number; onLeave: () => void }) {
-  const [room, setRoom] = useState<Room | null | undefined>(undefined)
-  const [secret, setSecret] = useState<{ type: SecretType; used?: boolean } | null>(null)
+export function Game({ code, uid, offset, onLeave }: Props) {
+  const [room, setRoom] = useState<Room | null>(null)
+  const [missing, setMissing] = useState(false)
   const [err, setErr] = useState('')
-  const roomRef = useRef<Room | null>(null)
+  const [sound, setSoundState] = useState(soundOn())
   const busy = useRef(false)
-  const botSince = useRef<{ key: string; at: number }>({ key: '', at: 0 })
-  const now = useNow(offset)
-  const serverNow = () => Date.now() + offset
+  const roomRef = useRef<Room | null>(null)
 
-  useEffect(() => watchRoom(code, (r) => { roomRef.current = r; setRoom(r) }, () => setRoom(null)), [code])
+  useEffect(
+    () =>
+      watchRoom(
+        code,
+        (r) => {
+          roomRef.current = r
+          setRoom(r)
+          setMissing(!r)
+        },
+        () => setErr('Perdi a conexão com a sala. Recarregue a página.'),
+      ),
+    [code],
+  )
   useEffect(() => setupPresence(code, uid), [code, uid])
-  const started = room ? room.phase !== 'lobby' : false
-  useEffect(() => (started ? watchSecret(code, uid, setSecret) : undefined), [code, uid, started])
 
-  const isHost = !!room && room.hostId === uid
+  const isHost = room?.hostId === uid
+  const now = () => Date.now() + offset
 
-  async function hostApply(u: Record<string, unknown> | null) {
-    if (!u) return
-    busy.current = true
-    try {
-      await roomUpdate(code, u)
-    } catch (e) {
-      console.error(e)
-      setErr('Ops, não consegui salvar. Confere a internet.')
-    } finally {
-      busy.current = false
-    }
-  }
-
-  // The host's device is the authority: it applies inputs, timers and votes.
+  // Host device runs the game: applies taps and moves the robots.
   useEffect(() => {
     if (!isHost) return
-    const run = () => {
+    const run = async () => {
       const r = roomRef.current
       if (!r || busy.current) return
-      const t = Date.now() + offset
-      const key = botKey(r)
-      if (key !== botSince.current.key) botSince.current = { key, at: Date.now() }
-      const u = hostTick(r, t) || botTick(r, t, Date.now() - botSince.current.at)
-      if (u) hostApply(u)
+      const u = hostTick(r, now()) || botTick(r, now())
+      if (!u) return
+      busy.current = true
+      try {
+        await roomUpdate(code, u)
+      } catch (e) {
+        console.error(e)
+      } finally {
+        busy.current = false
+      }
     }
     run()
-    const t = setInterval(run, 300)
+    const t = setInterval(run, 400)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHost, room, offset])
+  }, [isHost, code, room])
 
-  if (room === undefined) return <Center>Carregando a escavação…</Center>
-  if (room === null)
-    return (
-      <Center>
-        <p>Essa sala não existe mais (as salas duram 24 horas).</p>
-        <button className="b am" onClick={onLeave}>Voltar ao início</button>
-      </Center>
-    )
-  if (!room.players?.[uid])
-    return (
-      <Center>
-        <p>Você não está nessa sala.</p>
-        <button className="b am" onClick={onLeave}>Voltar ao início</button>
-      </Center>
-    )
-
-  const r = room
-  const turn = turnUid(r)
-  const myTurn = turn === uid
-  const remaining = r.timerEndsAt ? Math.max(0, Math.ceil((r.timerEndsAt - now) / 1000)) : null
-  const showAdvance = isHost && r.phase !== 'lobby' && r.phase !== 'final'
-
-  async function start() {
-    const { updates, secrets } = startGame(r)
-    busy.current = true
-    try {
-      await writeSecrets(code, secrets)
-      await roomUpdate(code, updates)
-    } catch (e) {
-      console.error(e)
-      setErr('Não consegui começar. Tenta de novo.')
-    } finally {
-      busy.current = false
+  // Sounds follow what happens in the room, on every device.
+  const prev = useRef<Room | null>(null)
+  useEffect(() => {
+    const p = prev.current
+    prev.current = room
+    if (!p || !room) return
+    if (room.open?.id && room.open.id !== p.open?.id && !room.open.dated) {
+      sfx('dig')
+      setTimeout(() => sfx('reveal'), 700)
     }
+    if (room.open?.dated && !p.open?.dated && room.open.id === p.open?.id) sfx('c14')
+    if (JSON.stringify(room.museum || {}) !== JSON.stringify(p.museum || {})) sfx('place')
+    if (room.phase !== p.phase || room.step !== p.step) sfx('tap')
+  }, [room])
+
+  if (missing) {
+    return (
+      <main className="home">
+        <div className="home-in">
+          <Logo />
+          <p>Essa sala não existe mais.</p>
+          <button className="b am" onClick={onLeave}>
+            Voltar ao início
+          </button>
+        </div>
+      </main>
+    )
+  }
+  if (!room) return <main className="home"><p className="waiting">Abrindo a escavação…</p></main>
+
+  const send = (inp: Input) => {
+    startMusicIfOn()
+    sendInput(code, uid, inp).catch(() => setErr('Não consegui enviar. Confira a internet.'))
+  }
+  const startMusicIfOn = () => {
+    if (soundOn()) startMusic()
+  }
+  const toggleSound = () => {
+    const on = !sound
+    setSound(on)
+    setSoundState(on)
   }
 
-  const act = (input: Parameters<typeof sendInput>[2]) => sendInput(code, uid, input).catch(() => setErr('Não consegui enviar. Confere a internet.'))
-
-  let title = TITLES[r.phase]
-  if (r.phase === 'chooseLayer' || r.phase === 'dig' || r.phase === 'interpret') title = `Vez de ${name(r, turn)}`
-
   return (
-    <div className="game">
-      <header className="top">
-        <Logo size="small" />
-        <div className="top-mid">
-          <span className="room-code">Sala {code}</span>
-          <h1>{title}</h1>
-        </div>
-        <div className="top-right">
-          {remaining !== null && (
-            <span className={`timer ${remaining <= 5 ? 'hot' : ''}`} aria-live="off">
-              {remaining}s
-            </span>
-          )}
-          {showAdvance && (
-            <button className="b sm am" onClick={() => hostApply(advance(r, serverNow()))} title="Pula o cronômetro ou destrava o jogo">
-              Avançar ⏭
-            </button>
-          )}
-        </div>
-      </header>
-      {r.timerEndsAt && remaining !== null && <TimerBar endsAt={r.timerEndsAt} now={now} phase={r.phase} />}
-
-      <Players room={r} uid={uid} />
-
+    <div className={`game ph-${room.phase}`} onPointerDown={startMusicIfOn}>
+      <Header room={room} uid={uid} sound={sound} onSound={toggleSound} onLeave={onLeave} />
       {err && (
-        <p className="error banner" role="alert" onClick={() => setErr('')}>
+        <p className="error banner" onClick={() => setErr('')}>
           {err}
         </p>
       )}
-
       <main className="stage">
-        <PhaseView room={r} uid={uid} isHost={isHost} myTurn={myTurn} act={act} start={start} hostApply={hostApply} code={code} onLeave={onLeave} />
+        {room.phase === 'lobby' && <Lobby room={room} uid={uid} isHost={isHost} now={now} />}
+        {room.phase === 'rules' && <Rules step={room.step || 0} />}
+        {room.phase === 'site' && <Site room={room} uid={uid} send={send} />}
+        {room.phase === 'questions' && <Questions room={room} />}
+        {room.phase === 'museum' && <Museum room={room} send={send} />}
+        {room.phase === 'final' && <Final room={room} isHost={isHost} send={send} />}
       </main>
-
-      {started && secret && r.phase !== 'final' && <Secret room={r} uid={uid} secret={secret} code={code} />}
+      <BottomBar room={room} uid={uid} isHost={isHost} send={send} />
     </div>
   )
 }
 
-function Center({ children }: { children: React.ReactNode }) {
+function Header({ room, uid, sound, onSound, onLeave }: { room: Room; uid: string; sound: boolean; onSound: () => void; onLeave: () => void }) {
+  const players = playersByJoin(room)
   return (
-    <main className="home">
-      <div className="home-in">
-        <Logo />
-        {children}
+    <header className="top">
+      <Logo size="small" />
+      <div className="top-mid">
+        <span className="dept">Museu do Futuro · Departamento de Escavações</span>
       </div>
-    </main>
+      <div className="avatars" aria-label="Arqueólogos na sala">
+        {players.map(([id, p], i) => (
+          <span
+            key={id}
+            title={`${p.name}${id === room.hostId ? ' (anfitrião)' : ''}${p.online === false ? ' (fora do ar)' : ''}`}
+            className={`av ${p.online === false && !isBot(id) ? 'off' : ''} ${id === uid ? 'me' : ''}`}
+            style={{ background: COLORS[i % COLORS.length] }}
+          >
+            {isBot(id) ? '🤖' : p.name.trim()[0]?.toUpperCase()}
+          </span>
+        ))}
+      </div>
+      <span className="room-code">sala {room.code}</span>
+      <button className="icon-btn" onClick={onSound} aria-label={sound ? 'Desligar o som' : 'Ligar o som'} title={sound ? 'Som ligado' : 'Som desligado'}>
+        {sound ? '♪' : '♪̸'}
+        <span className="sr">{sound ? 'Som ligado' : 'Som desligado'}</span>
+      </button>
+      <button className="icon-btn" onClick={onLeave} title="Sair da sala" aria-label="Sair da sala">
+        ⎋
+      </button>
+    </header>
   )
 }
 
-function TimerBar({ endsAt, now, phase }: { endsAt: number; now: number; phase: string }) {
-  const total = phase === 'interpret' ? 60000 : phase === 'causo' ? 30000 : 15000
-  const pct = Math.max(0, Math.min(100, ((endsAt - now) / total) * 100))
+// ---------- bottom bar: Avançar always in the same place ----------
+
+function BottomBar({ room, uid, isHost, send }: { room: Room; uid: string; isHost: boolean; send: (i: Input) => void }) {
+  const step = room.step || 0
+  const adv = canAdvance(room)
+  const phase = room.phase
+  if (phase === 'final') return null
+  let label = 'Avançar'
+  if (phase === 'lobby') label = 'Começar a expedição'
+  if (phase === 'rules' && step === RULES.length - 1) label = 'Ir para o sítio'
+  if (phase === 'site') label = 'Terminar escavação'
+  if (phase === 'questions' && step === QUESTIONS.length - 1) label = 'Montar o museu'
+  if (phase === 'museum') label = 'Inaugurar o museu'
+  const canBack = (phase === 'rules' && step > 0) || phase === 'questions' || phase === 'museum'
+  const lobbyGuest = phase === 'lobby' && !isHost
+  const dots =
+    phase === 'rules' ? RULES.length : phase === 'questions' ? QUESTIONS.length : 0
   return (
-    <div className="timerbar" aria-hidden="true">
-      <div style={{ width: `${pct}%` }} />
-    </div>
-  )
-}
-
-function Players({ room, uid }: { room: Room; uid: string }) {
-  const turn = turnUid(room)
-  const ids = order(room).length ? order(room) : Object.keys(room.players || {}).sort((a, b) => room.players![a].joinedAt - room.players![b].joinedAt)
-  const inGame = room.phase !== 'lobby'
-  return (
-    <ul className="players" aria-label="Arqueólogos">
-      {ids.map((id) => {
-        const p = room.players?.[id]
-        if (!p) return null
-        const isTurn = inGame && id === turn && ['chooseLayer', 'dig', 'interpret', 'interruptWindow', 'tremTrocado', 'causo', 'causoVote', 'dated'].includes(room.phase)
-        return (
-          <li key={id} className={`${isTurn ? 'turn' : ''} ${p.online === false ? 'off' : ''}`}>
-            <span className="dot" />
-            {p.name}
-            {id === uid && ' (você)'}
-            {id === room.hostId && <em> anfitrião</em>}
-            {inGame && <small> · {findsOf(room, id).length} achados</small>}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function Waiting({ children }: { children: React.ReactNode }) {
-  return <p className="waiting">{children}</p>
-}
-
-type PhaseProps = {
-  room: Room
-  uid: string
-  isHost: boolean
-  myTurn: boolean
-  act: (i: Parameters<typeof sendInput>[2]) => void
-  start: () => void
-  hostApply: (u: Record<string, unknown> | null) => void
-  code: string
-  onLeave: () => void
-}
-
-function PhaseView(p: PhaseProps) {
-  const { room, uid, isHost, myTurn, act } = p
-  const turn = turnUid(room)
-  const turnName = name(room, turn)
-  const cur = room.current
-  const it = room.interrupt
-
-  switch (room.phase) {
-    case 'lobby': {
-      const n = Object.keys(room.players || {}).length
-      const link = `${location.origin}/?sala=${room.code}`
-      return (
-        <section className="center-col">
-          <p className="lead">Passa o código pra turma. Cada um abre o mesmo link, toca em Entrar e digita:</p>
-          <div className="big-code">{room.code}</div>
-          <p className="small">
-            Link direto: <a href={link}>{link.replace(/^https?:\/\//, '')}</a>
-          </p>
-          <p className="lead">{n} de 5 arqueólogos na sala</p>
-          {isHost && TEST_MODE && (
-            <div className="test-box">
-              <b>Modo de teste</b>
-              <span>Os robôs jogam sozinhos. Você joga como professor e usa o Avançar quando quiser pular.</span>
-              <button
-                className="b tq"
-                disabled={n >= 5}
-                onClick={() => {
-                  const used = Object.keys(room.players || {}).filter((u) => u.startsWith('robo-')).length
-                  const id = `robo-${used + 1}`
-                  p.hostApply({ [`players/${id}`]: { name: BOT_NAMES[used % BOT_NAMES.length], joinedAt: Date.now(), online: true } })
-                }}
-              >
-                + Adicionar robô
-              </button>
-            </div>
-          )}
-          {isHost ? (
-            <>
-              <button className="b am big" disabled={n < 2} onClick={p.start}>
-                Começar
-              </button>
-              {n < 2 && <span className="small">Precisa de pelo menos 2 arqueólogos.</span>}
-            </>
-          ) : (
-            <Waiting>Esperando o anfitrião começar…</Waiting>
-          )}
-        </section>
-      )
-    }
-
-    case 'tutorial':
-      return (
-        <section className="center-col">
-          <div className="tuto">
-            <div>
-              <span className="num">1</span>
-              <h3>Escavar e interpretar</h3>
-              <p>Na sua vez, escolha uma camada e escave 3 achados. Você tem 60 segundos para contar em voz alta: “Esta civilização usava isso para…”. Depois, o Carbono 14 revela o sinal real de hoje por trás de cada trem.</p>
-            </div>
-            <div>
-              <span className="num">2</span>
-              <h3>Aprontar</h3>
-              <p>Cada um recebeu em segredo uma carta: Trem Trocado ou Causo. Ela vale uma vez no jogo, na janela “Alguém vai aprontar?”. Só 1 interrupção por turno, e vale quem tocar primeiro.</p>
-            </div>
-            <div>
-              <span className="num">3</span>
-              <h3>Museu do Futuro</h3>
-              <p>No fim, todo mundo vota nos 3 trens que merecem existir de verdade e escreve o primeiro passo para hoje. Ninguém ganha nem perde: é um jogo cooperativo.</p>
-            </div>
-          </div>
-          {isHost ? (
-            <button className="b am big" onClick={() => p.hostApply(advance(room, Date.now()))}>
-              Bora!
-            </button>
-          ) : (
-            <Waiting>Quando todo mundo tiver lido, o anfitrião toca em Bora!</Waiting>
-          )}
-        </section>
-      )
-
-    case 'chooseLayer':
-      return (
-        <section className="center-col">
-          <p className="lead">{myTurn ? 'Sua vez! Escolha uma camada para escavar.' : `${turnName} está escolhendo a camada.`}</p>
-          <div className="layers">
-            {LAYERS.map((l) => {
-              const left = deck(room, l).length
-              return (
-                <button key={l} className="layer" disabled={!myTurn || left < 3} onClick={() => act({ kind: 'layer', layer: l })}>
-                  <span className="layer-year">{l}</span>
-                  <span className="layer-left">
-                    {left} carta{left === 1 ? '' : 's'}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )
-
-    case 'dig':
-      if (!cur) return null
-      return (
-        <section>
-          <p className="lead">{myTurn ? 'Toque nas cartas para escavar, uma de cada vez.' : `${turnName} está escavando a camada ${cur.layer}…`}</p>
-          <div className="cards">
-            {arr(cur.cards).map((id, i) =>
-              i < cur.revealed ? (
-                <CardView key={id} card={CARD_BY_ID[id]} />
-              ) : (
-                <CardBack key={id} layer={cur.layer} disabled={!myTurn || i !== cur.revealed} onClick={myTurn && i === cur.revealed ? () => act({ kind: 'reveal' }) : undefined} />
-              ),
-            )}
-          </div>
-        </section>
-      )
-
-    case 'interpret':
-      if (!cur) return null
-      return (
-        <section>
-          <p className="lead prompt">{myTurn ? 'Conta pra turma, em voz alta: “Esta civilização usava isso para…”' : `${turnName} conta para que aquela civilização usava esses 3 trens.`}</p>
-          <div className="cards">
-            {arr(cur.cards).map((id) => (
-              <CardView key={id} card={CARD_BY_ID[id]} />
-            ))}
-          </div>
-        </section>
-      )
-
-    case 'interruptWindow':
-      return (
-        <section className="center-col">
-          <div className="alert-big">Alguém vai aprontar?</div>
-          <p className="lead">
-            {myTurn ? 'Segura aí: os outros podem usar a carta secreta agora.' : 'Se você tem carta secreta, a hora é agora: toque em “Usar agora!”.'}
-          </p>
-          <Mini room={room} />
-        </section>
-      )
-
-    case 'tremTrocado':
-      return <TremView {...p} />
-
-    case 'causo':
-      if (!it || !cur) return null
-      return (
-        <section>
-          <div className="interrupt-banner">
-            <b>{name(room, it.by)} usou o Causo!</b> “{SECRET_INFO.causo.quote}”
-          </div>
-          {it.stage === 'choose' ? (
-            it.by === uid ? (
-              <>
-                <p className="lead">Escolha o achado de {turnName} sobre o qual você vai contar o seu causo.</p>
-                <div className="cards">
-                  {arr(cur.cards).map((id) => (
-                    <CardView key={id} card={CARD_BY_ID[id]} compact onSelect={() => act({ kind: 'causoCard', cardId: id })} badge="Contar causo deste" />
-                  ))}
-                </div>
-              </>
-            ) : (
-              <Waiting>{name(room, it.by)} está escolhendo o achado…</Waiting>
-            )
-          ) : (
-            <>
-              <p className="lead prompt">
-                {it.by === uid ? 'Conta o seu causo em voz alta: para que servia esse trem, de verdade?' : `${name(room, it.by)} está contando o causo de “${CARD_BY_ID[it.cardId!]?.nome}”.`}
-              </p>
-              <div className="cards one">{it.cardId && <CardView card={CARD_BY_ID[it.cardId]} />}</div>
-            </>
-          )}
-        </section>
-      )
-
-    case 'causoVote': {
-      if (!it) return null
-      const mine = room.votes?.causo?.[uid]
-      const count = Object.keys(room.votes?.causo || {}).length
-      return (
-        <section className="center-col">
-          <p className="lead">Sobre “{CARD_BY_ID[it.cardId!]?.nome}”, qual história vai para os livros?</p>
-          <div className="vote-row">
-            <button className={`b vote ${mine === 'turn' ? 'chosen' : ''}`} onClick={() => vote(p.code, 'causo', uid, 'turn')}>
-              A versão de {turnName}
-            </button>
-            <button className={`b vote ${mine === 'causo' ? 'chosen' : ''}`} onClick={() => vote(p.code, 'causo', uid, 'causo')}>
-              O causo de {name(room, it.by)}
-            </button>
-          </div>
-          <p className="small">
-            {count} de {order(room).length} votaram{mine ? '. Você pode mudar o voto até todo mundo votar.' : '.'}
-          </p>
-        </section>
-      )
-    }
-
-    case 'dated': {
-      if (!cur) return null
-      const book = books(room).find((b) => b.turn === turn && b.cardId && cur.cards.includes(b.cardId))
-      const last = (room.turnIndex ?? 0) + 1 >= order(room).length
-      return (
-        <section>
-          {it?.type === 'trem' && it.gave && it.took && (
-            <div className="interrupt-banner">
-              Trem Trocado: “{CARD_BY_ID[it.took]?.nome}” foi para {name(room, it.by)}, e “{CARD_BY_ID[it.gave]?.nome}” veio parar aqui.
-            </div>
-          )}
-          {book && (
-            <div className="interrupt-banner">
-              Causo de {name(room, book.by)}: {book.winner === 'empate' ? `empate (${book.turnVotes} x ${book.causoVotes}).` : `foi para os livros ${book.winner === 'turn' ? `a versão de ${turnName}` : `o causo de ${name(room, book.by)}`} (${book.turnVotes} x ${book.causoVotes}).`}
-            </div>
-          )}
-          <p className="lead">Toque em Datar em cada achado para ver o Carbono 14.</p>
-          <div className="cards">
-            {arr(cur.cards).map((id) => (
-              <CardView key={id} card={CARD_BY_ID[id]} canDate />
-            ))}
-          </div>
-          <div className="center-col">
-            {myTurn || isHost ? (
-              <button className="b am big" onClick={() => (myTurn ? act({ kind: 'next' }) : p.hostApply(advance(room, Date.now())))}>
-                {last ? 'Ir para o Museu do Futuro' : 'Próximo arqueólogo'}
-              </button>
-            ) : (
-              <Waiting>Quando todos tiverem datado, {turnName} passa a vez.</Waiting>
-            )}
-          </div>
-        </section>
-      )
-    }
-
-    case 'museumVote':
-      return <MuseumVote {...p} />
-
-    case 'museumTiebreak': {
-      const tie = room.museum?.tie
-      const sure = arr(room.museum?.showcase)
-      return (
-        <section>
-          <p className="lead">
-            Deu empate! {isHost ? `Você é o anfitrião: escolha ${tie?.slots === 1 ? 'qual achado vai' : `os ${tie?.slots} achados que vão`} para a vitrine.` : 'O anfitrião está desempatando…'}
-          </p>
-          {sure.length > 0 && <p className="small">Já garantidos: {sure.map((id) => CARD_BY_ID[id]?.nome).join(', ')}</p>}
-          <div className="gallery">
-            {arr(tie?.candidates).map((id) => (
-              <CardView key={id} card={CARD_BY_ID[id]} compact onSelect={isHost ? () => p.hostApply(pickTie(room, id)) : undefined} badge={isHost ? 'Escolher' : undefined} />
-            ))}
-          </div>
-        </section>
-      )
-    }
-
-    case 'firstStep':
-      return <FirstStep {...p} />
-
-    case 'final':
-      return <Final {...p} />
-  }
-}
-
-function Mini({ room }: { room: Room }) {
-  const cur = room.current
-  if (!cur) return null
-  return (
-    <div className="mini-row">
-      {arr(cur.cards).map((id) => (
-        <span key={id} className="mini">
-          #{id} {CARD_BY_ID[id]?.nome}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function TremView({ room, uid, act }: PhaseProps) {
-  const it = room.interrupt
-  const cur = room.current
-  const [mine, setMine] = useState<string | null>(null)
-  const [theirs, setTheirs] = useState<string | null>(null)
-  if (!it || !cur) return null
-  const turn = turnUid(room)
-  const turnName = name(room, turn)
-  const myFinds = findsOf(room, uid)
-  const header = (
-    <div className="interrupt-banner">
-      <b>{name(room, it.by)} usou o Trem Trocado!</b> “{SECRET_INFO.trem.quote}”
-    </div>
-  )
-  if (it.stage === 'choose') {
-    if (it.by !== uid)
-      return (
-        <section>
-          {header}
-          <Waiting>{name(room, it.by)} está escolhendo qual trem trocar…</Waiting>
-        </section>
-      )
-    return (
-      <section>
-        {header}
-        <p className="lead">1. Escolha um achado de {turnName}:</p>
-        <div className="gallery">
-          {arr(cur.cards).map((id) => (
-            <CardView key={id} card={CARD_BY_ID[id]} compact selected={theirs === id} onSelect={() => setTheirs(id)} badge={theirs === id ? 'Esse!' : undefined} />
-          ))}
-        </div>
-        {myFinds.length > 0 ? (
-          <>
-            <p className="lead">2. Escolha um achado seu para mandar no lugar:</p>
-            <div className="gallery">
-              {myFinds.map((id) => (
-                <CardView key={id} card={CARD_BY_ID[id]} compact selected={mine === id} onSelect={() => setMine(id)} badge={mine === id ? 'Esse!' : undefined} />
+    <footer className="bottom">
+      <div className="bottom-in">
+        {canBack ? (
+          <button className="b ghost" onClick={() => send({ kind: 'back', phase, step })}>
+            ← Voltar
+          </button>
+        ) : (
+          <span />
+        )}
+        <div className="bottom-mid">
+          {dots > 0 && (
+            <div className="dots" aria-label={`Passo ${step + 1} de ${dots}`}>
+              {Array.from({ length: dots }, (_, i) => (
+                <i key={i} className={i === step ? 'on' : i < step ? 'done' : ''} />
               ))}
             </div>
-          </>
-        ) : (
-          <p className="small">Você ainda não escavou nada: o achado que vai no lugar vem de uma camada sorteada.</p>
-        )}
-        <div className="center-col">
-          <button className="b am big" disabled={!theirs || (myFinds.length > 0 && !mine)} onClick={() => act({ kind: 'swap', theirs: theirs!, mine })}>
-            Trocar!
+          )}
+          {!adv.ok && adv.why && <span className="why">{adv.why}</span>}
+          {lobbyGuest && adv.ok && <span className="why">Esperando {name(room, room.hostId)} começar</span>}
+        </div>
+        <button
+          className="b am big next"
+          disabled={!adv.ok || lobbyGuest}
+          onClick={() => send({ kind: 'next', phase, step })}
+          data-uid={uid}
+        >
+          {label} →
+        </button>
+      </div>
+    </footer>
+  )
+}
+
+// ---------- lobby ----------
+
+function Lobby({ room, uid, isHost, now }: { room: Room; uid: string; isHost: boolean; now: () => number }) {
+  const link = `${location.origin}/?sala=${room.code}`
+  const [qr, setQr] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    QRCode.toDataURL(link, { margin: 1, width: 360, color: { dark: '#14161A', light: '#EDE6D8' } }).then(setQr).catch(() => {})
+  }, [link])
+  const players = playersByJoin(room)
+  const full = players.length >= MAX_PLAYERS
+  return (
+    <section className="lobby">
+      <div className="lobby-invite">
+        <p className="kicker">Convoquem a equipe</p>
+        <h1>Sala {room.code}</h1>
+        <p>Quem estiver no celular aponta a câmera para o código. Quem estiver no computador abre o link. Só precisa digitar o nome.</p>
+        {qr && <img className="qr" src={qr} alt={`QR code para entrar na sala ${room.code}`} width={200} height={200} />}
+        <div className="linkbox">
+          <code>{link.replace(/^https?:\/\//, '')}</code>
+          <button
+            className="b sm tq"
+            onClick={() => {
+              navigator.clipboard?.writeText(link).then(() => {
+                setCopied(true)
+                setTimeout(() => setCopied(false), 2000)
+              })
+            }}
+          >
+            {copied ? 'Copiado!' : 'Copiar link'}
           </button>
         </div>
-      </section>
+      </div>
+      <div className="lobby-team">
+        <p className="kicker">
+          Arqueólogos na sala · {players.length} de {MAX_PLAYERS}
+        </p>
+        <ul className="team">
+          {players.map(([id, p], i) => (
+            <li key={id} className={p.online === false && !isBot(id) ? 'off' : ''}>
+              <span className="av" style={{ background: COLORS[i % COLORS.length] }}>
+                {isBot(id) ? '🤖' : p.name.trim()[0]?.toUpperCase()}
+              </span>
+              <b>{p.name}</b>
+              {id === room.hostId && <em>anfitrião</em>}
+              {id === uid && <small>você</small>}
+            </li>
+          ))}
+          {Array.from({ length: Math.max(0, 2 - players.length) }, (_, i) => (
+            <li key={`e${i}`} className="empty">
+              esperando alguém…
+            </li>
+          ))}
+        </ul>
+        {isHost && (
+          <p className="small">Vocês jogam todos juntos, sem turnos. Conversem por voz; o jogo mostra as fichas e as perguntas.</p>
+        )}
+        {TEST_MODE && isHost && (
+          <div className="test-box">
+            <b>Modo de teste</b>
+            <p className="small">Robôs entram na sala e, quando ninguém mexe por alguns segundos, escolhem camada, cavam, datam e põem achados no museu.</p>
+            <button
+              className="b sm ghost"
+              disabled={full}
+              onClick={() => {
+                const u = newBot(room, now())
+                if (u) roomUpdate(room.code, u)
+              }}
+            >
+              + Adicionar robô {botsIn(room).length ? `(${botsIn(room).length})` : ''}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+// ---------- rules ----------
+
+function RuleArt({ kind }: { kind: 'dig' | 'c14' | 'museum' }) {
+  if (kind === 'dig')
+    return (
+      <svg viewBox="0 0 240 160" className="rule-art" aria-hidden="true">
+        <rect x="0" y="30" width="240" height="40" fill="#5a4330" />
+        <rect x="0" y="70" width="240" height="30" fill="#4a3627" />
+        <rect x="0" y="100" width="240" height="30" fill="#3a2a1f" />
+        <rect x="0" y="130" width="240" height="30" fill="#271c15" />
+        <path d="M0 30 Q60 24 120 30 T240 30" stroke="#6f8a4a" strokeWidth="4" fill="none" />
+        <rect x="40" y="76" width="22" height="18" rx="3" fill="none" stroke="#F2A541" strokeDasharray="3 2" strokeWidth="2" />
+        <rect x="120" y="105" width="22" height="18" rx="3" fill="none" stroke="#ede6d8" opacity=".4" strokeWidth="1.5" />
+        <rect x="180" y="136" width="22" height="18" rx="3" fill="none" stroke="#ede6d8" opacity=".4" strokeWidth="1.5" />
+        <g transform="translate(150 -6) rotate(25)">
+          <path d="M14 30 C14 10 46 8 46 30 C46 44 30 44 30 58 L30 68" fill="none" stroke="#F2A541" strokeWidth="6" strokeLinecap="round" />
+          <path d="M20 68 H40 L39 80 Q30 92 21 80 Z" fill="#3FC1C9" />
+        </g>
+      </svg>
+    )
+  if (kind === 'c14')
+    return (
+      <svg viewBox="0 0 240 160" className="rule-art" aria-hidden="true">
+        <rect x="60" y="14" width="120" height="132" rx="10" fill="#1b1d22" stroke="#3A3F47" strokeWidth="2" />
+        <rect x="72" y="26" width="96" height="60" rx="4" fill="#2a2e35" />
+        <rect x="72" y="52" width="96" height="3" fill="#3FC1C9">
+          <animate attributeName="y" values="28;82;28" dur="2.4s" repeatCount="indefinite" />
+        </rect>
+        <rect x="72" y="96" width="70" height="6" rx="3" fill="#ede6d8" opacity=".5" />
+        <rect x="72" y="110" width="90" height="6" rx="3" fill="#ede6d8" opacity=".3" />
+        <text x="72" y="134" fontFamily="IBM Plex Mono" fontSize="11" fill="#3FC1C9">C14 · 2024</text>
+      </svg>
+    )
+  return (
+    <svg viewBox="0 0 240 160" className="rule-art" aria-hidden="true">
+      <rect x="10" y="20" width="100" height="120" rx="10" fill="rgba(63,193,201,.1)" stroke="#3FC1C9" strokeWidth="2" />
+      <rect x="130" y="20" width="100" height="120" rx="10" fill="rgba(229,143,122,.1)" stroke="#e58f7a" strokeWidth="2" />
+      <text x="60" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#3FC1C9">queremos</text>
+      <text x="180" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#e58f7a">evitamos</text>
+      <rect x="35" y="58" width="50" height="34" rx="4" fill="#3A3F47" />
+      <rect x="155" y="58" width="50" height="34" rx="4" fill="#3A3F47" />
+      <rect x="95" y="96" width="50" height="34" rx="4" fill="#3A3F47" stroke="#F2A541" strokeWidth="2" transform="rotate(-8 120 113)">
+        <animateTransform attributeName="transform" type="translate" values="0 0; -40 -4; 0 0" dur="3s" repeatCount="indefinite" additive="sum" />
+      </rect>
+    </svg>
+  )
+}
+
+function Rules({ step }: { step: number }) {
+  const r = RULES[Math.min(step, RULES.length - 1)]
+  return (
+    <section className="rules">
+      <p className="kicker">Como se joga · {step + 1} de {RULES.length}</p>
+      {step === 0 && (
+        <p className="intro">
+          Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Ninguém ganha sozinho: é uma expedição só, de todo mundo.
+        </p>
+      )}
+      <div className="rule-card" key={step}>
+        <RuleArt kind={r.icon} />
+        <h2>{r.t}</h2>
+        <p>{r.txt}</p>
+      </div>
+      <p className="small center">Qualquer arqueólogo pode tocar em Avançar. Combinem por voz antes.</p>
+    </section>
+  )
+}
+
+// ---------- site: soil cross-section ----------
+
+function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) => void }) {
+  const [peek, setPeek] = useState<string | null>(null)
+  const dug = dugOf(room)
+  const layer = room.layer || null
+  const open = room.open
+  const full = dug.length >= MAX_FINDS
+  const openCard = open ? CARD_BY_ID[open.id] : null
+
+  useEffect(() => {
+    if (open) setPeek(null)
+  }, [open])
+
+  return (
+    <section className="site">
+      <div className="soil" role="group" aria-label="Corte do solo com quatro camadas">
+        <div className="surface">
+          <span>superfície · hoje</span>
+        </div>
+        {LAYERS.map((l) => {
+          const ids = room.sites?.[l] || []
+          const chosen = layer === l
+          return (
+            <div key={l} className={`stratum s${l} ${chosen ? 'chosen' : ''} ${layer && !chosen ? 'dim' : ''}`}>
+              <button className="stratum-label" onClick={() => send({ kind: 'layer', layer: l })} disabled={!!open || chosen}>
+                <b>{l}</b>
+                <span>{LAYER_INFO[l].nota}</span>
+                {!chosen && <em>{layer ? 'trocar para esta' : 'cavar aqui'}</em>}
+              </button>
+              <div className="finds">
+                {ids.map((id, i) => {
+                  const isDug = dug.includes(id)
+                  const c = CARD_BY_ID[id]
+                  const rot = ((i * 37 + l) % 17) - 8
+                  if (isDug)
+                    return (
+                      <button
+                        key={id}
+                        className="find dug"
+                        style={{ transform: `rotate(${rot / 2}deg)` }}
+                        onClick={() => send({ kind: 'reopen', id })}
+                        disabled={!!open}
+                        title={c.nome}
+                      >
+                        <span className="find-n">{c.id}</span>
+                        <span className="find-name">{c.nome}</span>
+                      </button>
+                    )
+                  return (
+                    <button
+                      key={id}
+                      className="find"
+                      style={{ transform: `rotate(${rot}deg)` }}
+                      disabled={!chosen || !!open || full}
+                      onClick={() => setPeek(id)}
+                      aria-label={`Achado enterrado na camada ${l}`}
+                    >
+                      ?
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <aside className="side">
+        {!layer ? (
+          <>
+            <p className="kicker">Primeiro passo</p>
+            <h2>Escolham juntos uma camada</h2>
+            <p>Quanto mais funda, mais longe no futuro e mais a sociedade precisou mudar. Toquem no ano da camada para começar a cavar.</p>
+            <ul className="layer-legend">
+              {LAYERS.map((l) => (
+                <li key={l}>
+                  <b>{l}</b> {LAYER_INFO[l].nota}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className="kicker">Camada escolhida pelo grupo</p>
+            <h2 className="side-year">{layer}</h2>
+            <p>{LAYER_INFO[layer].texto}</p>
+            <div className="progress">
+              <div className="progress-h">
+                <span>Achados virados</span>
+                <b>
+                  {dug.length} de {MIN_FINDS} a {MAX_FINDS}
+                </b>
+              </div>
+              <div className="segs">
+                {Array.from({ length: MAX_FINDS }, (_, i) => (
+                  <i key={i} className={i < dug.length ? 'on' : i >= MIN_FINDS ? 'opt' : ''} />
+                ))}
+              </div>
+            </div>
+            <div className="hint-box">
+              {open ? (
+                <>
+                  <b>{name(room, open.by)}</b> {open.dated ? 'datou o achado.' : 'está desenterrando um achado.'}
+                </>
+              ) : full ? (
+                <>Cinco achados é o máximo. Toquem em Terminar escavação.</>
+              ) : dug.length >= MIN_FINDS ? (
+                <>Já dá para terminar. Querem cavar mais um? Toquem num “?”.</>
+              ) : (
+                <>Qualquer um pode tocar num “?” da camada {layer}. Leiam a ficha em voz alta.</>
+              )}
+            </div>
+            {dug.length > 0 && (
+              <div className="dug-list">
+                {dug.map((id) => (
+                  <button key={id} className="chip" onClick={() => send({ kind: 'reopen', id })} disabled={!!open}>
+                    #{id} {CARD_BY_ID[id].nome}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </aside>
+
+      {peek && !open && layer && (
+        <div className="overlay" onClick={() => setPeek(null)}>
+          <div onClick={(e) => e.stopPropagation()}>
+            <FichaEnterrada
+              layer={layer}
+              onCancel={() => setPeek(null)}
+              onDig={() => {
+                send({ kind: 'dig', id: peek })
+                setPeek(null)
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {open && openCard && (
+        <div className="overlay">
+          <div className="dig-in wide" key={open.id}>
+            <Ficha
+              card={openCard}
+              dated={open.dated}
+              by={open.by === uid ? 'você' : name(room, open.by)}
+              onDate={() => send({ kind: 'date', id: open.id })}
+              onClose={() => send({ kind: 'close' })}
+              closeLabel={open.dated ? 'Voltar ao sítio' : 'Fechar sem datar'}
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ---------- local viewer for finished fichas ----------
+
+function useViewer() {
+  const [id, setId] = useState<string | null>(null)
+  const node = id ? (
+    <div className="overlay" onClick={() => setId(null)}>
+      <div className="wide" onClick={(e) => e.stopPropagation()}>
+        <Ficha card={CARD_BY_ID[id]} dated onClose={() => setId(null)} closeLabel="Fechar" />
+      </div>
+    </div>
+  ) : null
+  return [setId, node] as const
+}
+
+// ---------- questions ----------
+
+function Questions({ room }: { room: Room }) {
+  const step = Math.min(room.step || 0, QUESTIONS.length - 1)
+  const q = QUESTIONS[step]
+  const dug = dugOf(room)
+  const [view, viewer] = useViewer()
+  return (
+    <section className="questions">
+      <p className="kicker">
+        Imaginar o futuro · pergunta {step + 1} de {QUESTIONS.length}
+      </p>
+      <div className="q-card" key={step}>
+        <h1>{q.t}</h1>
+        <p>{q.dica}</p>
+      </div>
+      <p className="small center">Conversem em voz alta. Ninguém precisa escrever nada. Quando o grupo quiser, toquem em Avançar.</p>
+      <div className="finds-row">
+        {dug.map((id) => (
+          <MiniCard key={id} card={CARD_BY_ID[id]} onClick={() => view(id)} />
+        ))}
+      </div>
+      {viewer}
+    </section>
+  )
+}
+
+// ---------- museum: drag (or tap) into a wing ----------
+
+function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
+  const dug = dugOf(room)
+  const museum = room.museum || {}
+  const [sel, setSel] = useState<string | null>(null)
+  const [drag, setDrag] = useState<{ id: string; x: number; y: number; moved: boolean } | null>(null)
+  const [over, setOver] = useState<Wing | 'tray' | null>(null)
+  const [view, viewer] = useViewer()
+  const start = useRef<{ x: number; y: number } | null>(null)
+
+  const place = (id: string, wing: Wing | null) => {
+    send({ kind: 'place', id, wing })
+    setSel(null)
+  }
+  const zoneAt = (x: number, y: number): Wing | 'tray' | null => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-zone]') as HTMLElement | null
+    return (el?.dataset.zone as Wing | 'tray') || null
+  }
+
+  const onDown = (id: string) => (e: React.PointerEvent) => {
+    start.current = { x: e.clientX, y: e.clientY }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    setDrag({ id, x: e.clientX, y: e.clientY, moved: false })
+  }
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag || !start.current) return
+    const moved = drag.moved || Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 8
+    setDrag({ ...drag, x: e.clientX, y: e.clientY, moved })
+    if (moved) setOver(zoneAt(e.clientX, e.clientY))
+  }
+  const onUp = (e: React.PointerEvent) => {
+    if (!drag) return
+    if (drag.moved) {
+      const z = zoneAt(e.clientX, e.clientY)
+      if (z === 'want' || z === 'avoid') place(drag.id, z)
+      else if (z === 'tray') place(drag.id, null)
+    } else setSel((s) => (s === drag.id ? null : drag.id))
+    setDrag(null)
+    setOver(null)
+    start.current = null
+  }
+
+  const piece = (id: string) => {
+    const c = CARD_BY_ID[id]
+    return (
+      <div
+        key={id}
+        className={`piece ${sel === id ? 'sel' : ''} ${drag?.id === id && drag.moved ? 'ghosted' : ''}`}
+        onPointerDown={onDown(id)}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => {
+          setDrag(null)
+          setOver(null)
+        }}
+        role="button"
+        tabIndex={0}
+        aria-pressed={sel === id}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') setSel((s) => (s === id ? null : id))
+        }}
+      >
+        <MiniCard card={c} />
+        <button className="lupa" onPointerDown={(e) => e.stopPropagation()} onClick={() => view(id)} aria-label={`Ver ficha de ${c.nome}`}>
+          ver
+        </button>
+      </div>
+    )
+  }
+
+  const wing = (w: Wing, title: string, sub: string) => (
+    <div
+      className={`wing wing-${w} ${over === w ? 'over' : ''} ${sel ? 'armed' : ''}`}
+      data-zone={w}
+      onClick={() => sel && place(sel, w)}
+    >
+      <h2>{title}</h2>
+      <p className="small">{sub}</p>
+      <div className="wing-items">{dug.filter((id) => museum[id] === w).map(piece)}</div>
+      {sel && <span className="drop-hint">Toque aqui para pôr o achado nesta ala</span>}
+    </div>
+  )
+
+  const free = dug.filter((id) => !museum[id])
+  const dc = drag?.moved ? CARD_BY_ID[drag.id] : null
+  return (
+    <section className="museum">
+      <p className="kicker">Museu do Futuro</p>
+      <h1 className="center">Cada achado vai para uma ala</h1>
+      <p className="center lead">
+        Arrastem os achados, ou toquem num achado e depois na ala. Em qual futuro vocês querem viver? Vale mudar de ideia quantas vezes quiserem.
+      </p>
+      <div className={`tray ${over === 'tray' ? 'over' : ''}`} data-zone="tray" onClick={() => sel && museum[sel] && place(sel, null)}>
+        {free.length ? free.map(piece) : <span className="small">Todos os achados já estão no museu.</span>}
+      </div>
+      <div className="wings">
+        {wing('want', 'Futuro que queremos', 'o que vale a pena ajudar a existir')}
+        {wing('avoid', 'Futuro que evitamos', 'o que precisamos impedir desde já')}
+      </div>
+      {dc && drag && (
+        <div className="drag-ghost" style={{ left: drag.x, top: drag.y }}>
+          <MiniCard card={dc} />
+        </div>
+      )}
+      {viewer}
+    </section>
+  )
+}
+
+// ---------- final ----------
+
+function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: Input) => void }) {
+  const dug = dugOf(room)
+  const [copied, setCopied] = useState(false)
+  const [view, viewer] = useViewer()
+  const text = useMemo(() => report(room), [room])
+  const wing = (w: Wing, title: string) => {
+    const ids = dug.filter((id) => room.museum?.[id] === w)
+    return (
+      <div className={`wing wing-${w} final-wing`}>
+        <h2>{title}</h2>
+        {ids.length === 0 && <p className="small">Nenhum achado nesta ala.</p>}
+        {ids.map((id) => {
+          const c = CARD_BY_ID[id]
+          return (
+            <button key={id} className="plaque" onClick={() => view(id)}>
+              <b>
+                #{c.id} {c.nome}
+              </b>
+              <span>
+                camada {c.camada} · {c.area}
+              </span>
+              <span className="plaque-sig">Sinal de hoje: {c.sinal}</span>
+            </button>
+          )
+        })}
+      </div>
     )
   }
   return (
-    <section>
-      {header}
-      <p className="lead prompt">
-        {turn === uid
-          ? `Você tem 15 segundos para explicar como “${CARD_BY_ID[it.gave!]?.nome}” foi parar na sua civilização!`
-          : `${turnName} tem 15 segundos para explicar como “${CARD_BY_ID[it.gave!]?.nome}” foi parar na civilização que escavou.`}
+    <section className="final">
+      <Shovel size={70} />
+      <p className="kicker">Museu do Futuro · inaugurado</p>
+      <h1>A exposição de vocês</h1>
+      <p className="lead">
+        Cada objeto aqui nasceu de um sinal que já existe hoje. O futuro que vocês querem começa pelos sinais que escolhem fortalecer, e o que vocês evitam, pelos que
+        escolhem enfraquecer.
       </p>
-      <div className="cards one">{it.gave && <CardView card={CARD_BY_ID[it.gave]} />}</div>
-      <p className="small center">“{CARD_BY_ID[it.took!]?.nome}” foi para os achados de {name(room, it.by)}.</p>
-    </section>
-  )
-}
-
-function MuseumVote({ room, uid, code }: PhaseProps) {
-  const submitted = arr(room.votes?.museum?.[uid] as string[] | undefined)
-  const [sel, setSel] = useState<string[]>(submitted)
-  const [editing, setEditing] = useState(submitted.length === 0)
-  const finds = allFinds(room)
-  const count = Object.keys(room.votes?.museum || {}).length
-  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 3 ? s : [...s, id]))
-  return (
-    <section>
-      <p className="lead">Todos os achados da escavação estão na galeria. Quais 3 trens merecem existir de verdade?</p>
-      <p className="small">
-        Escolha até 3. {count} de {order(room).length} já votaram. Os 3 mais votados viram as vitrines; o anfitrião desempata.
-      </p>
-      <div className="gallery">
-        {finds.map(({ id, uid: owner }) => (
-          <CardView
-            key={id}
-            card={CARD_BY_ID[id]}
-            compact
-            selected={sel.includes(id)}
-            onSelect={editing ? () => toggle(id) : undefined}
-            badge={sel.includes(id) ? '★ meu voto' : `de ${name(room, owner)}`}
-          />
-        ))}
+      <div className="wings">
+        {wing('want', 'Futuro que queremos')}
+        {wing('avoid', 'Futuro que evitamos')}
       </div>
-      <div className="center-col sticky-actions">
-        {editing ? (
-          <button
-            className="b am big"
-            disabled={sel.length === 0}
-            onClick={() => {
-              vote(code, 'museum', uid, sel)
-              setEditing(false)
-            }}
-          >
-            Votar ({sel.length}/3)
+      <div className="btns">
+        <button
+          className="b tq"
+          onClick={() => {
+            navigator.clipboard?.writeText(text).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2500)
+            })
+          }}
+        >
+          {copied ? 'Relatório copiado!' : 'Copiar relatório da escavação'}
+        </button>
+        {isHost && (
+          <button className="b am" onClick={() => send({ kind: 'again' })}>
+            Nova escavação com a mesma equipe
           </button>
-        ) : (
-          <>
-            <Waiting>Voto registrado! Esperando o resto da turma…</Waiting>
-            <button className="b ghost" onClick={() => setEditing(true)}>
-              Mudar voto
-            </button>
-          </>
         )}
       </div>
+      <p className="small">O relatório traz os achados, os sinais de hoje e as fontes. Dá para colar num e-mail ou no trabalho.</p>
+      {viewer}
     </section>
   )
 }
 
-function Showcase({ room }: { room: Room }) {
-  const ranking = arr(room.museum?.ranking)
-  return (
-    <div className="cards showcase">
-      {arr(room.museum?.showcase).map((id, i) => {
-        const v = ranking.find((r) => r.id === id)?.votes ?? 0
-        return (
-          <div key={id} className="vitrine">
-            <div className="vitrine-label">
-              Vitrine {i + 1} · {v} voto{v === 1 ? '' : 's'}
-            </div>
-            <CardView card={CARD_BY_ID[id]} dated />
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function FirstStep({ room, uid, code }: PhaseProps) {
-  const saved = room.steps?.[uid] || ''
-  const [text, setText] = useState(saved)
-  const count = Object.values(room.steps || {}).filter((s) => s && s.trim()).length
-  return (
-    <section>
-      <p className="lead">As vitrines do Museu do Futuro:</p>
-      <Showcase room={room} />
-      <div className="step-box">
-        <label>
-          <b>O primeiro passo hoje.</b> Escreva uma frase sobre o que você pode fazer em 2026 para que esse futuro aconteça ou seja evitado.
-          <textarea maxLength={280} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ainda este ano, eu vou…" />
-        </label>
-        <div className="row">
-          <button className="b am" disabled={!text.trim() || text.trim() === saved.trim()} onClick={() => writeStep(code, uid, text.trim())}>
-            {saved ? 'Atualizar' : 'Enviar'}
-          </button>
-          <span className="small">
-            {count} de {order(room).length} já escreveram.
-          </span>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Final({ room, onLeave }: PhaseProps) {
-  const [copied, setCopied] = useState(false)
-  const text = useMemo(() => report(room), [room])
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = text
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      ta.remove()
-    }
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2500)
-  }
-  return (
-    <section>
-      <p className="lead">Escavação encerrada! Estes são os trens que a turma quer ver existindo de verdade:</p>
-      <Showcase room={room} />
-      <h2 className="sec-title">O primeiro passo hoje</h2>
-      <ul className="steps">
-        {order(room).map((u) => (
-          <li key={u}>
-            <b>{name(room, u)}:</b> {(room.steps?.[u] || '').trim() || <em>não escreveu</em>}
-          </li>
-        ))}
-      </ul>
-      <div className="center-col">
-        <button className="b tq-fill big" onClick={copy}>
-          {copied ? 'Copiado!' : 'Copiar relatório'}
-        </button>
-        <button className="b ghost" onClick={onLeave}>
-          Nova escavação
-        </button>
-      </div>
-    </section>
-  )
-}
-
-function Secret({ room, uid, secret, code }: { room: Room; uid: string; secret: { type: SecretType; used?: boolean }; code: string }) {
-  const [open, setOpen] = useState(false)
-  const [trying, setTrying] = useState(false)
-  const [msg, setMsg] = useState('')
-  const info = SECRET_INFO[secret.type]
-  const canUse = room.phase === 'interruptWindow' && !secret.used && turnUid(room) !== uid && !room.interrupt
-  useEffect(() => {
-    if (room.phase !== 'interruptWindow') setMsg('')
-  }, [room.phase])
-  async function use() {
-    setTrying(true)
-    const ok = await claimInterrupt(code, uid, secret.type)
-    setTrying(false)
-    if (!ok) setMsg('Alguém foi mais rápido, sô! Guarda a carta para outra vez.')
-  }
-  return (
-    <aside className={`secret ${canUse ? 'ready' : ''} ${open ? 'open' : ''}`}>
-      <button className="secret-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <Shovel size={22} />
-        <span>
-          <small>Sua carta secreta</small>
-          {info.title}
-        </span>
-      </button>
-      {open && (
-        <div className="secret-body">
-          <p className="quote">“{info.quote}”</p>
-          <p>{info.text}</p>
-        </div>
-      )}
-      {secret.used ? (
-        <span className="secret-used">Já usada</span>
-      ) : (
-        <button className="b am sm use" disabled={!canUse || trying} onClick={use}>
-          Usar agora!
-        </button>
-      )}
-      {msg && <p className="secret-msg">{msg}</p>}
-    </aside>
-  )
-}
