@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth'
 import { createRoom, ensureSignedIn, fetchRoom, joinRoom, watchServerOffset, watchUser } from './firebase'
 import { Logo } from './components/Logo'
 import { Game } from './Game'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 const SESSION_KEY = 'qte-sala'
 const NAME_KEY = 'qte-nome'
@@ -42,7 +43,8 @@ export default function App() {
     if (!saved) return
     fetchRoom(saved)
       .then((r) => {
-        if (r && r.players?.[user.uid]) setCode(saved)
+        const v2 = r && r.sites && ['lobby', 'rules', 'site', 'questions', 'museum', 'final'].includes(r.phase)
+        if (r && v2 && r.players?.[user.uid]) setCode(saved)
         else localStorage.removeItem(SESSION_KEY)
       })
       .catch(() => localStorage.removeItem(SESSION_KEY))
@@ -101,9 +103,17 @@ export default function App() {
     localStorage.removeItem(SESSION_KEY)
     setCode(null)
     setView('home')
+    const q = new URLSearchParams(location.search)
+    q.delete('sala')
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : ''))
   }
 
-  if (code && user) return <Game code={code} uid={user.uid} offset={offset} onLeave={leave} />
+  if (code && user)
+    return (
+      <ErrorBoundary onReset={leave}>
+        <Game code={code} uid={user.uid} offset={offset} onLeave={leave} />
+      </ErrorBoundary>
+    )
 
   return (
     <main className="home">

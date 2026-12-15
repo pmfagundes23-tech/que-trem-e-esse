@@ -62,8 +62,10 @@ const DAY = 24 * 60 * 60 * 1000
 export async function createRoom(uid: string, playerName: string, now: number): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
     const code = String(Math.floor(1000 + Math.random() * 9000))
-    const snap = await get(ref(db, `rooms/${code}`))
-    const existing = snap.val() as Room | null
+    // A room older than a day can't be read anymore (rules), which means its code is free again.
+    const existing = await get(ref(db, `rooms/${code}`))
+      .then((snap) => snap.val() as Room | null)
+      .catch(() => null)
     if (existing && existing.createdAt > now - DAY) continue
     const room: Room = {
       code,
