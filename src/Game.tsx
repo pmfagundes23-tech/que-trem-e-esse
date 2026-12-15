@@ -3,7 +3,6 @@ import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
 import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report } from './game/logic'
 import {
-  LAYER_INFO,
   LAYERS,
   MAX_FINDS,
   MAX_PLAYERS,
@@ -117,7 +116,7 @@ export function Game({ code, uid, offset, onLeave }: Props) {
 
   return (
     <div className={`game ph-${room.phase}`} onPointerDown={startMusicIfOn}>
-      <Header room={room} uid={uid} sound={sound} onSound={toggleSound} onLeave={onLeave} />
+      <Header room={room} uid={uid} sound={sound} onSound={toggleSound} onLeave={onLeave} onRestart={() => send({ kind: 'restart' })} />
       {err && (
         <p className="error banner" onClick={() => setErr('')}>
           {err}
@@ -136,8 +135,23 @@ export function Game({ code, uid, offset, onLeave }: Props) {
   )
 }
 
-function Header({ room, uid, sound, onSound, onLeave }: { room: Room; uid: string; sound: boolean; onSound: () => void; onLeave: () => void }) {
+function Header({
+  room,
+  uid,
+  sound,
+  onSound,
+  onLeave,
+  onRestart,
+}: {
+  room: Room
+  uid: string
+  sound: boolean
+  onSound: () => void
+  onLeave: () => void
+  onRestart: () => void
+}) {
   const players = playersByJoin(room)
+  const [ask, setAsk] = useState(false)
   return (
     <header className="top">
       <Logo size="small" />
@@ -157,6 +171,33 @@ function Header({ room, uid, sound, onSound, onLeave }: { room: Room; uid: strin
         ))}
       </div>
       <span className="room-code">sala {room.code}</span>
+      {room.phase !== 'lobby' && (
+        <button className="b sm ghost restart" onClick={() => setAsk(true)}>
+          ↺ Recomeçar
+        </button>
+      )}
+      {ask && (
+        <div className="overlay" onClick={() => setAsk(false)}>
+          <div className="confirm" onClick={(e) => e.stopPropagation()}>
+            <h2>Recomeçar a escavação?</h2>
+            <p>O solo é embaralhado de novo e o museu fica vazio. A equipe continua a mesma.</p>
+            <div className="btns">
+              <button className="b ghost" onClick={() => setAsk(false)}>
+                Continuar onde estamos
+              </button>
+              <button
+                className="b am"
+                onClick={() => {
+                  setAsk(false)
+                  onRestart()
+                }}
+              >
+                Recomeçar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <button className="icon-btn" onClick={onSound} aria-label={sound ? 'Desligar o som' : 'Ligar o som'} title={sound ? 'Som ligado' : 'Som desligado'}>
         {sound ? '♪' : '♪̸'}
         <span className="sr">{sound ? 'Som ligado' : 'Som desligado'}</span>
@@ -181,7 +222,7 @@ function BottomBar({ room, uid, isHost, send }: { room: Room; uid: string; isHos
   if (phase === 'site') label = 'Terminar escavação'
   if (phase === 'questions' && step === QUESTIONS.length - 1) label = 'Montar o museu'
   if (phase === 'museum') label = 'Inaugurar o museu'
-  const canBack = (phase === 'rules' && step > 0) || phase === 'questions' || phase === 'museum'
+  const canBack = (phase === 'rules' && step > 0) || (phase === 'site' && !room.open) || phase === 'questions' || phase === 'museum'
   const lobbyGuest = phase === 'lobby' && !isHost
   const dots =
     phase === 'rules' ? RULES.length : phase === 'questions' ? QUESTIONS.length : 0
@@ -392,7 +433,6 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
             <div key={l} className={`stratum s${l} ${chosen ? 'chosen' : ''} ${layer && !chosen ? 'dim' : ''}`}>
               <button className="stratum-label" onClick={() => send({ kind: 'layer', layer: l })} disabled={!!open || chosen}>
                 <b>{l}</b>
-                <span>{LAYER_INFO[l].nota}</span>
                 {!chosen && <em>{layer ? 'trocar para esta' : 'cavar aqui'}</em>}
               </button>
               <div className="finds">
@@ -438,20 +478,12 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
           <>
             <p className="kicker">Primeiro passo</p>
             <h2>Escolham juntos uma camada</h2>
-            <p>Quanto mais funda, mais longe no futuro e mais a sociedade precisou mudar. Toquem no ano da camada para começar a cavar.</p>
-            <ul className="layer-legend">
-              {LAYERS.map((l) => (
-                <li key={l}>
-                  <b>{l}</b> {LAYER_INFO[l].nota}
-                </li>
-              ))}
-            </ul>
+            <p>Quanto mais funda, mais longe no futuro. Toquem no ano da camada para começar a cavar.</p>
           </>
         ) : (
           <>
             <p className="kicker">Camada escolhida pelo grupo</p>
             <h2 className="side-year">{layer}</h2>
-            <p>{LAYER_INFO[layer].texto}</p>
             <div className="progress">
               <div className="progress-h">
                 <span>Achados virados</span>
@@ -664,6 +696,7 @@ function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
         {wing('want', 'Futuro que queremos', 'o que vale a pena ajudar a existir')}
         {wing('avoid', 'Futuro que evitamos', 'o que precisamos impedir desde já')}
       </div>
+      <NoteBox room={room} send={send} />
       {dc && drag && (
         <div className="drag-ghost" style={{ left: drag.x, top: drag.y }}>
           <MiniCard card={dc} />
@@ -671,6 +704,36 @@ function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
       )}
       {viewer}
     </section>
+  )
+}
+
+function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
+  const [text, setText] = useState(room.note || '')
+  const [editing, setEditing] = useState(false)
+  const shown = editing ? text : room.note || ''
+  return (
+    <label className="notebox">
+      <span>
+        O futuro do grupo, numa frase <em>(opcional: conversem e, se quiserem, alguém anota)</em>
+      </span>
+      <input
+        maxLength={200}
+        placeholder="Ex.: um futuro em que…"
+        value={shown}
+        onFocus={() => {
+          setText(room.note || '')
+          setEditing(true)
+        }}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => {
+          setEditing(false)
+          if (text !== (room.note || '')) send({ kind: 'note', text })
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+      />
+    </label>
   )
 }
 
@@ -713,6 +776,11 @@ function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: 
         Cada objeto aqui nasceu de um sinal que já existe hoje. O futuro que vocês querem começa pelos sinais que escolhem fortalecer, e o que vocês evitam, pelos que
         escolhem enfraquecer.
       </p>
+      {room.note && (
+        <blockquote className="group-note">
+          <span>O futuro do grupo</span>“{room.note}”
+        </blockquote>
+      )}
       <div className="wings">
         {wing('want', 'Futuro que queremos')}
         {wing('avoid', 'Futuro que evitamos')}

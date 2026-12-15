@@ -13,7 +13,7 @@ Regras em 3 telas → corte do solo com as camadas 2100, 2200, 2300 e 2500 (8 ac
 As fichas estão em `src/data/cards.json`; as fotos entram em `public/cards/NNN.jpg` (sem a foto, aparece uma imagem provisória).
 
 ## Modo de teste com robôs
-Abra `link/?teste=1`, crie a expedição e toque em **+ Adicionar robô** (até 4). Quando ninguém mexe por 5 segundos, um robô faz uma coisa: escolhe camada, cava, data, fecha a ficha ou põe um achado no museu. Os robôs não avançam de tela. Sem o `?teste=1`, o botão não aparece.
+Abra `link/?teste=1`, crie a expedição e toque em **+ Adicionar robô** (até 4). Quando ninguém mexe por 5 segundos, um robô faz uma coisa: escolhe camada, cava ou põe um achado no museu. Robôs nunca datam nem fecham uma ficha: quem lê decide. Os robôs não avançam de tela. Sem o `?teste=1`, o botão não aparece.
 
 ## Firebase (uma vez só)
 - Authentication → Método de login → **Anônimo** ligado.

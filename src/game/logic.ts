@@ -87,6 +87,7 @@ type State = {
   museum: Record<string, Wing>
   sites: Record<string, string[]>
   expedition: number
+  note: string
 }
 
 function stateOf(room: Room): State {
@@ -100,6 +101,7 @@ function stateOf(room: Room): State {
     museum: { ...(room.museum || {}) },
     sites: room.sites || newSites(),
     expedition: room.expedition || 1,
+    note: room.note || '',
   }
 }
 
@@ -138,6 +140,10 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       if (inp.phase !== s.phase || (inp.step || 0) !== s.step) return false
       if ((s.phase === 'rules' || s.phase === 'questions') && s.step > 0) s.step--
       else if (s.phase === 'questions') s.phase = 'site'
+      else if (s.phase === 'site' && !s.open) {
+        s.phase = 'rules'
+        s.step = RULES.length - 1
+      }
       else if (s.phase === 'museum') {
         s.phase = 'questions'
         s.step = QUESTIONS.length - 1
@@ -173,8 +179,13 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       if (inp.wing) s.museum[inp.id] = inp.wing
       else delete s.museum[inp.id]
       return true
+    case 'note':
+      if (s.phase !== 'museum' && s.phase !== 'final') return false
+      s.note = String(inp.text || '').slice(0, 200)
+      return true
+    case 'restart':
     case 'again':
-      if (s.phase !== 'final') return false
+      if (s.phase === 'lobby' || (inp.kind === 'again' && s.phase !== 'final')) return false
       Object.assign(s, {
         phase: 'site',
         step: 0,
@@ -185,6 +196,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
         museum: {},
         sites: newSites(),
         expedition: s.expedition + 1,
+        note: '',
       })
       return true
   }
@@ -201,6 +213,7 @@ function writeState(s: State, u: Updates) {
   u.museum = s.museum
   u.sites = s.sites
   u.expedition = s.expedition
+  u.note = s.note
 }
 
 /** Host device only: apply everyone's taps, in the order they arrived. */
@@ -253,8 +266,7 @@ export function botTick(room: Room, now: number): Updates | null {
   let inp: Input | null = null
   const dug = dugOf(room)
   if (room.phase === 'site') {
-    if (room.open && !room.open.dated) inp = { kind: 'date', id: room.open.id }
-    else if (room.open) inp = { kind: 'close' }
+    if (room.open) inp = null
     else if (!room.layer) inp = { kind: 'layer', layer: LAYERS[Math.floor(Math.random() * LAYERS.length)] }
     else if (dug.length < MIN_FINDS) {
       const left = arr(room.sites?.[room.layer]).filter((id) => !dug.includes(id))
@@ -295,6 +307,7 @@ export function report(room: Room): string {
     '',
     'MUSEU DO FUTURO · Ala do futuro que evitamos',
     ...(avoid.length ? avoid.map(line) : ['(vazia)']),
+    ...(room.note ? ['', `O futuro do grupo: ${room.note}`] : []),
     '',
     'Perguntas que guiaram a conversa:',
     ...QUESTIONS.map((q, i) => `${i + 1}. ${q.t}`),

@@ -59,6 +59,8 @@ export function Ficha({
   onClose?: () => void
   closeLabel?: string
 }) {
+  const [verFicha, setVerFicha] = useState(false)
+  const showPaper = !dated || verFicha
   return (
     <article className={`ficha ${dated ? 'is-dated' : ''}`}>
       <header className="ficha-h">
@@ -75,7 +77,17 @@ export function Ficha({
       <div className="ficha-main">
       <h2 className="ficha-nome">{card.nome}</h2>
       {by && <p className="ficha-by">desenterrado por {by}</p>}
-      {!dated && (
+      {dated && (
+        <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={!verFicha} className={!verFicha ? 'on' : ''} onClick={() => setVerFicha(false)}>
+            Laudo Carbono 14
+          </button>
+          <button role="tab" aria-selected={verFicha} className={verFicha ? 'on' : ''} onClick={() => setVerFicha(true)}>
+            Ficha do achado
+          </button>
+        </div>
+      )}
+      {showPaper && (
         <div className="paper">
           <p>
             <b>O que é</b>
@@ -90,7 +102,7 @@ export function Ficha({
           </div>
         </div>
       )}
-      {dated && (
+      {dated && !verFicha && (
         <div className="laudo">
           <div className="laudo-h">
             <span>Laudo Carbono 14</span>
@@ -104,18 +116,6 @@ export function Ficha({
           <a href={card.fonteUrl} target="_blank" rel="noreferrer">
             Fonte: {card.fonteNome} ↗
           </a>
-          <details className="reler">
-            <summary>Reler a ficha do achado</summary>
-            <p>
-              <b>O que é:</b> {card.oQueE}
-            </p>
-            <p>
-              <b>Como funcionava:</b> {card.comoFuncionava}
-            </p>
-            <p>
-              <b>Pista:</b> {card.pista}
-            </p>
-          </details>
         </div>
       )}
       {(onDate || onClose) && (

@@ -34,6 +34,8 @@ export type Input =
   | { kind: 'reopen'; id: string }
   | { kind: 'place'; id: string; wing: Wing | null }
   | { kind: 'again' }
+  | { kind: 'restart' }
+  | { kind: 'note'; text: string }
 
 export type SentInput = Input & { n: string; at: number }
 
@@ -56,6 +58,8 @@ export type Room = {
   /** when the last tap was applied (robots wait for quiet moments) */
   lastAct?: number
   expedition?: number
+  /** optional line the group writes about the future it wants */
+  note?: string
 }
 
 export const LAYERS: Layer[] = [2100, 2200, 2300, 2500]
@@ -85,26 +89,11 @@ export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 5
 
 export const QUESTIONS: { t: string; dica: string }[] = [
-  {
-    t: 'Como vivia a gente que usava essas coisas?',
-    dica: 'Imaginem um dia comum de quem tinha esses objetos em casa. O que fazia de manhã? Com quem conversava?',
-  },
-  {
-    t: 'O que aconteceu antes para o mundo chegar aqui?',
-    dica: 'Voltem do achado até o seu tempo. Que passos, decisões ou acidentes vieram no caminho?',
-  },
-  {
-    t: 'Quem ganha e quem perde nesse futuro?',
-    dica: 'Tem alguém que ficou de fora? Quem manda nesses objetos? Pensem também em bichos, rios e florestas.',
-  },
-  {
-    t: 'Vocês gostariam de viver nesse futuro?',
-    dica: 'Cada um responde por si. Não precisa haver acordo: discordar também é um achado.',
-  },
-  {
-    t: 'O que vocês fariam hoje para chegar lá, ou para evitar?',
-    dica: 'Um passo pequeno, que caberia na semana que vem. Quem faria? Onde?',
-  },
+  { t: 'Como viviam?', dica: 'Imaginem um dia comum nesse mundo, de manhã até a noite.' },
+  { t: 'Quem usava?', dica: 'Que tipo de pessoa tinha esses objetos? E quem não tinha?' },
+  { t: 'O que aconteceu antes para o mundo chegar aqui?', dica: 'Voltem do achado até o seu tempo. Que passos, decisões ou acidentes vieram no caminho?' },
+  { t: 'Quem ganha e quem perde nesse futuro?', dica: 'Pensem também em quem ficou de fora: pessoas, bichos, rios, florestas.' },
+  { t: 'O que vocês fariam hoje para chegar lá, ou para evitar?', dica: 'Um passo pequeno, que caberia na semana que vem.' },
 ]
 
 export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[] = [
@@ -121,6 +110,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Imaginem e montem o museu',
-    txt: 'Cinco perguntas ajudam a imaginar esse mundo. No fim, arrastem cada achado para uma ala: o futuro que queremos ou o futuro que evitamos.',
+    txt: 'Cinco perguntas ajudam a imaginar esse mundo. No fim, arrastem cada achado para uma ala: o futuro que queremos ou o futuro que evitamos. O que cada um quer ou não quer, vocês dizem em voz alta.',
   },
 ]
