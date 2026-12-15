@@ -144,6 +144,7 @@ export default function App() {
               </button>
             )}
             <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
+            <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
             {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
           </>
         )}

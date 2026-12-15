@@ -819,6 +819,7 @@ function Final({ room, isHost, send }: { room: Room; isHost: boolean; send: (i: 
           </button>
         )}
       </div>
+      <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
       <p className="small">O relatório traz os achados, os sinais de hoje e as fontes. Dá para colar num e-mail ou no trabalho.</p>
       {viewer}
     </section>
