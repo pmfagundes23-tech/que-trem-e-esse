@@ -12,10 +12,9 @@ import {
   type Room,
   type Wing,
   WING_NAMES,
-  PLAQUE_START,
 } from './game/types'
 import { Hat, Logo, Shovel } from './components/Logo'
-import { Ficha, FichaEnterrada, MiniCard } from './components/Ficha'
+import { Ficha, FichaEnterrada, MiniCard, Photo } from './components/Ficha'
 import { setSound, sfx, soundOn, startMusic } from './audio'
 
 const TEST_MODE = new URLSearchParams(location.search).has('teste')
@@ -986,31 +985,28 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
   const [copied, setCopied] = useState(false)
   const [view, viewer] = useViewer()
   const text = useMemo(() => report(room), [room])
-  const wing = (w: Wing, title: string) => {
+  // the exhibition is a gallery: one wall per wing, the finds hung as framed photos
+  const wall = (w: Wing, title: string) => {
     const ids = dug.filter((id) => room.museum?.[id] === w)
     return (
-      <div className={`wing wing-${w} final-wing`}>
+      <div className={`wall wall-${w}`}>
         <h2>{title}</h2>
-        {ids.length === 0 && <p className="small">Nenhum achado nesta ala.</p>}
-        {room.plaques?.[w] && (
-          <blockquote className="wing-plaque">
-            <span>{PLAQUE_START[w]}</span> {room.plaques[w]}
-          </blockquote>
-        )}
-        {ids.map((id) => {
-          const c = CARD_BY_ID[id]
-          return (
-            <button key={id} className="plaque" onClick={() => view(id)}>
-              <b>
-                #{c.id} {c.nome}
-              </b>
-              <span>
-                camada {c.camada} · {c.area}
-              </span>
-              <span className="plaque-sig">Sinal de hoje: {c.sinal}</span>
-            </button>
-          )
-        })}
+        {ids.length === 0 && <p className="small">Parede vazia.</p>}
+        <div className="frames">
+          {ids.map((id) => {
+            const c = CARD_BY_ID[id]
+            return (
+              <button key={id} className="frame" onClick={() => view(id)} aria-label={`Ver ficha de ${c.nome}`}>
+                <span className="frame-img">
+                  <Photo card={c} small />
+                </span>
+                <span className="frame-label">
+                  <b>{c.nome}</b>, c. {c.camada}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
     )
   }
@@ -1019,14 +1015,11 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
       <Shovel size={70} />
       <p className="kicker">Museu do Futuro · exposição inaugurada</p>
       <h1>{room.note ? `Exposição: ${room.note}` : 'A exposição de vocês'}</h1>
-      <p className="lead">
-        Cada objeto aqui nasceu de um sinal que já existe hoje. O futuro que vocês querem começa pelos sinais que escolhem fortalecer, e o que vocês evitam, pelos que
-        escolhem enfraquecer.
-      </p>
-      <div className="wings">
-        {wing('want', WING_NAMES.want)}
-        {wing('avoid', WING_NAMES.avoid)}
-        {dug.some((id) => room.museum?.[id] === 'dispute') && wing('dispute', WING_NAMES.dispute)}
+      <p className="lead">Cada objeto nasceu de um sinal que já existe hoje. Toque num quadro para ver a ficha.</p>
+      <div className="gallery">
+        {wall('want', WING_NAMES.want)}
+        {wall('avoid', WING_NAMES.avoid)}
+        {dug.some((id) => room.museum?.[id] === 'dispute') && wall('dispute', WING_NAMES.dispute)}
       </div>
       <div className="btns">
         <button

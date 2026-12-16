@@ -521,3 +521,18 @@ a { color: var(--tq); }
 .vote-dispute:hover { background: var(--amber, #F2A541); color: #14161a; }
 .votebox.talk .vote-card .piece { cursor: grab; touch-action: none; }
 .votebox.talk .vote-card { overflow: visible; position: relative; z-index: 1; }
+/* v2.7: final exhibition as a gallery, one wall per wing */
+.gallery { display: grid; gap: 22px; width: 100%; max-width: 1100px; margin: 18px auto; }
+.wall { border-radius: 14px; padding: 18px 20px 22px; background: linear-gradient(180deg, #1c1f24, #16181c); border-top: 4px solid var(--teal, #3FC1C9); box-shadow: inset 0 40px 60px -40px rgba(242,165,65,.18); }
+.wall-avoid { border-top-color: var(--coral); }
+.wall-dispute { border-top: 4px dashed var(--amber); }
+.wall h2 { margin: 0 0 14px; font-size: 22px; }
+.wall-want h2 { color: var(--teal, #3FC1C9); } .wall-avoid h2 { color: var(--coral); } .wall-dispute h2 { color: var(--amber); }
+.frames { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; }
+.frame { background: none; border: 0; padding: 0; cursor: pointer; width: 210px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: inherit; font: inherit; }
+.frame-img { display: block; width: 100%; padding: 10px; background: #2b2118; border: 6px solid #8a6a3f; border-radius: 3px; box-shadow: 0 10px 24px rgba(0,0,0,.55), inset 0 0 0 2px #c9a26a; transition: transform .2s; }
+.frame:hover .frame-img, .frame:focus-visible .frame-img { transform: translateY(-3px) rotate(-.5deg); }
+.frame-img .photo-sm { border-radius: 0; }
+.frame-label { font-size: 13px; background: #efe6d2; color: #2a2a2a; padding: 5px 10px; border-radius: 2px; box-shadow: 0 2px 6px rgba(0,0,0,.4); text-align: center; line-height: 1.3; }
+.frame-label b { font-weight: 700; }
+@media (max-width: 520px) { .frame { width: 150px; } .frames { gap: 16px; } }
