@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
-import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
+import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, futureText, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
 import {
   LAYERS,
   MAX_PLAYERS,
@@ -13,7 +13,7 @@ import {
   type Wing,
   WING_NAMES,
 } from './game/types'
-import { Logo, Shovel } from './components/Logo'
+import { Hat, Logo, Shovel } from './components/Logo'
 import { Ficha, FichaEnterrada, MiniCard } from './components/Ficha'
 import { setSound, sfx, soundOn, startMusic } from './audio'
 
@@ -175,11 +175,16 @@ function Header({
         {players.map(([id, p], i) => (
           <span
             key={id}
-            title={`${p.name}${id === room.hostId ? ' (anfitrião)' : ''}${p.online === false ? ' (fora do ar)' : ''}`}
+            title={`${p.name}${id === room.hostId ? ' (líder da expedição)' : ''}${p.online === false ? ' (fora do ar)' : ''}`}
             className={`av ${p.online === false && !isBot(id) ? 'off' : ''} ${id === uid ? 'me' : ''}`}
             style={{ background: COLORS[i % COLORS.length] }}
           >
             {isBot(id) ? '🤖' : p.name.trim()[0]?.toUpperCase()}
+            {id === room.hostId && (
+              <span className="av-hat">
+                <Hat size={24} />
+              </span>
+            )}
           </span>
         ))}
       </div>
@@ -350,9 +355,14 @@ function Lobby({ room, uid, isHost, now }: { room: Room; uid: string; isHost: bo
             <li key={id} className={p.online === false && !isBot(id) ? 'off' : ''}>
               <span className="av" style={{ background: COLORS[i % COLORS.length] }}>
                 {isBot(id) ? '🤖' : p.name.trim()[0]?.toUpperCase()}
+                {id === room.hostId && (
+                  <span className="av-hat">
+                    <Hat size={24} />
+                  </span>
+                )}
               </span>
               <b>{p.name}</b>
-              {id === room.hostId && <em>anfitrião</em>}
+              {id === room.hostId && <em>líder da expedição</em>}
               {id === uid && <small>você</small>}
             </li>
           ))}
@@ -363,7 +373,7 @@ function Lobby({ room, uid, isHost, now }: { room: Room; uid: string; isHost: bo
           ))}
         </ul>
         {isHost && (
-          <p className="small">Vocês jogam todos juntos, sem turnos. Conversem por voz; o jogo mostra as fichas e as perguntas.</p>
+          <p className="small">Você é o líder da expedição: ganha o chapéu, começa a partida, cava primeiro e pode dar mais tempo no cronômetro. Cada um vira um achado na sua vez; o resto é conversa por voz.</p>
         )}
         {TEST_MODE && isHost && (
           <div className="test-box">
@@ -441,7 +451,7 @@ function Rules({ step }: { step: number }) {
       <p className="kicker">Como se joga · {step + 1} de {RULES.length}</p>
       {step === 0 && (
         <p className="intro">
-          Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Ninguém ganha sozinho: é uma expedição só, de todo mundo.
+          Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Ninguém ganha sozinho: é uma expedição só, de todo mundo. Quem criou a sala é o líder da expedição: usa o chapéu e cava primeiro.
         </p>
       )}
       <div className="rule-card" key={step}>
@@ -777,29 +787,39 @@ function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
   const [text, setText] = useState(room.note || '')
   const [editing, setEditing] = useState(false)
   const shown = editing ? text : room.note || ''
+  const draft = futureText(room)
   return (
-    <label className="notebox">
-      <span>
-        <b>Placa de inauguração:</b> o futuro de vocês numa frase <em>(conversem e alguém anota; sem a placa, o museu não abre)</em>
-      </span>
-      <input
-        maxLength={200}
-        placeholder="Neste futuro…"
-        value={shown}
-        onFocus={() => {
-          setText(room.note || '')
-          setEditing(true)
-        }}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => {
-          setEditing(false)
-          if (text !== (room.note || '')) send({ kind: 'note', text })
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        }}
-      />
-    </label>
+    <div className="notebox">
+      {draft && (
+        <div className="draft">
+          <span className="draft-h">O museu juntou as frases dos achados:</span>
+          <p>{draft}</p>
+          <button className="b sm tq" onClick={() => send({ kind: 'note', text: draft })} disabled={room.note === draft}>
+            {room.note === draft ? 'Está na placa' : room.note ? 'Trocar a placa por este texto' : 'Usar na placa'}
+          </button>
+        </div>
+      )}
+      <label>
+        <span>
+          <b>Placa de inauguração:</b> o futuro de vocês <em>(usem o texto do museu e editem à vontade; sem a placa, o museu não abre)</em>
+        </span>
+        <textarea
+          rows={3}
+          maxLength={600}
+          placeholder="Neste futuro…"
+          value={shown}
+          onFocus={() => {
+            setText(room.note || '')
+            setEditing(true)
+          }}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => {
+            setEditing(false)
+            if (text !== (room.note || '')) send({ kind: 'note', text })
+          }}
+        />
+      </label>
+    </div>
   )
 }
 
@@ -843,7 +863,7 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
         escolhem enfraquecer.
       </p>
       {room.note && (
-        <blockquote className="group-note">
+        <blockquote className={`group-note ${(room.note || '').length > 140 ? 'long' : ''}`}>
           <span>Placa de inauguração</span>“{room.note}”
         </blockquote>
       )}

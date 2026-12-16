@@ -11,7 +11,8 @@
   "fonteNome": "Universidade de Cambridge, 2024",
   "fonteUrl": "https://www.cam.ac.uk/research/news/call-for-safeguards-to-prevent-unwanted-hauntings-by-ai-chatbots-of-dead-loved-ones",
   "ano": 2024,
-  "imagem": "/cards/001.jpg"
+  "imagem": "/cards/001.jpg",
+  "frase": "os mortos continuavam respondendo perguntas por assinatura"
  },
  {
   "id": "002",
@@ -25,7 +26,8 @@
   "fonteNome": "Banco Mundial, 2021",
   "fonteUrl": "https://www.worldbank.org/en/news/press-release/2021/09/13/climate-change-could-force-216-million-people-to-migrate-within-their-own-countries-by-2050",
   "ano": 2021,
-  "imagem": "/cards/002.jpg"
+  "imagem": "/cards/002.jpg",
+  "frase": "muros mediam a temperatura de quem queria passar"
  },
  {
   "id": "003",
@@ -39,7 +41,8 @@
   "fonteNome": "O Povo, 2024",
   "fonteUrl": "https://www.opovo.com.br/noticias/brasil/2024/09/09/o-banco-em-que-a-moeda-e-o-tempo-e-nao-o-dinheiro.html",
   "ano": 2024,
-  "imagem": "/cards/003.jpg"
+  "imagem": "/cards/003.jpg",
+  "frase": "uma hora de cuidado valia como dinheiro"
  },
  {
   "id": "004",
@@ -53,7 +56,8 @@
   "fonteNome": "Human Rights Watch, 2019",
   "fonteUrl": "https://www.hrw.org/news/2019/08/16/data-leviathan-chinas-burgeoning-surveillance-state",
   "ano": 2019,
-  "imagem": "/cards/004.jpg"
+  "imagem": "/cards/004.jpg",
+  "frase": "cada pessoa usava no pescoço uma coleira que liberava portas"
  },
  {
   "id": "005",
@@ -67,7 +71,8 @@
   "fonteNome": "Lei Te Awa Tupua, 2017",
   "fonteUrl": "https://www.legislation.govt.nz/act/public/2017/7/en/latest/",
   "ano": 2017,
-  "imagem": "/cards/005.jpg"
+  "imagem": "/cards/005.jpg",
+  "frase": "florestas tinham documento e iam à justiça"
  },
  {
   "id": "006",
@@ -81,7 +86,8 @@
   "fonteNome": "CTV News, 2023",
   "fonteUrl": "https://saskatoon.ctvnews.ca/thumbs-up-emoji-costs-sask-farmer-82-000-1.6468402",
   "ano": 2023,
-  "imagem": "/cards/006.jpg"
+  "imagem": "/cards/006.jpg",
+  "frase": "um joinha bastava para fechar um contrato"
  },
  {
   "id": "007",
@@ -95,7 +101,8 @@
   "fonteNome": "NPR, 2013",
   "fonteUrl": "https://www.npr.org/sections/thetwo-way/2013/05/13/183603368/supreme-court-rules-for-monsanto-in-case-against-farmer",
   "ano": 2013,
-  "imagem": "/cards/007.jpg"
+  "imagem": "/cards/007.jpg",
+  "frase": "sementes só brotavam com código e pagamento"
  },
  {
   "id": "008",
@@ -109,7 +116,8 @@
   "fonteNome": "Google, 2021",
   "fonteUrl": "https://blog.google/products/photos/magic-eraser/",
   "ano": 2021,
-  "imagem": "/cards/008.jpg"
+  "imagem": "/cards/008.jpg",
+  "frase": "óculos apagavam da vista quem a gente não queria ver"
  },
  {
   "id": "009",
@@ -123,7 +131,8 @@
   "fonteNome": "MIT Technology Review, 2023",
   "fonteUrl": "https://www.technologyreview.com/2023/09/29/1080538/everything-you-need-to-know-about-artificial-wombs/",
   "ano": 2023,
-  "imagem": "/cards/009.jpg"
+  "imagem": "/cards/009.jpg",
+  "frase": "bebês cresciam do começo ao fim dentro de caixas de vidro"
  },
  {
   "id": "010",
@@ -137,7 +146,8 @@
   "fonteNome": "Kyiv Independent, 2024",
   "fonteUrl": "https://kyivindependent.com/ukrainian-drones-made-up-over-96-of-uavs-military-used-in-2024-defense-minister-says",
   "ano": 2024,
-  "imagem": "/cards/010.jpg"
+  "imagem": "/cards/010.jpg",
+  "frase": "enxames de máquinas voavam em bando, sem piloto"
  },
  {
   "id": "011",
@@ -151,7 +161,8 @@
   "fonteNome": "Lonely Planet, 2020",
   "fonteUrl": "https://www.lonelyplanet.com/articles/agripolis-urban-farm-paris",
   "ano": 2020,
-  "imagem": "/cards/011.jpg"
+  "imagem": "/cards/011.jpg",
+  "frase": "cada prédio tinha uma floresta no telhado"
  },
  {
   "id": "012",
@@ -165,7 +176,8 @@
   "fonteNome": "CSIS, 2025",
   "fonteUrl": "https://www.csis.org/analysis/trumps-deep-sea-mining-executive-order-race-critical-minerals-enters-uncharted-waters",
   "ano": 2025,
-  "imagem": "/cards/012.jpg"
+  "imagem": "/cards/012.jpg",
+  "frase": "o fundo do mar era minerado para fazer baterias"
  },
  {
   "id": "013",
@@ -179,7 +191,8 @@
   "fonteNome": "DevPolicy, 2023",
   "fonteUrl": "https://devpolicy.org/tuvalu-constitution-updated-culture-climate-change-and-decolonisation-20230921/",
   "ano": 2023,
-  "imagem": "/cards/013.jpg"
+  "imagem": "/cards/013.jpg",
+  "frase": "havia países que existiam só na internet"
  },
  {
   "id": "014",
@@ -193,7 +206,8 @@
   "fonteNome": "Oxford University Press, 2024",
   "fonteUrl": "https://corp.oup.com/news/brain-rot-named-oxford-word-of-the-year-2024/",
   "ano": 2024,
-  "imagem": "/cards/014.jpg"
+  "imagem": "/cards/014.jpg",
+  "frase": "memes eram pintados em paredes, como arte rupestre"
  },
  {
   "id": "015",
@@ -207,7 +221,8 @@
   "fonteNome": "FTC, 2024",
   "fonteUrl": "https://consumer.ftc.gov/consumer-alerts/2024/04/fighting-back-against-harmful-voice-cloning",
   "ano": 2024,
-  "imagem": "/cards/015.jpg"
+  "imagem": "/cards/015.jpg",
+  "frase": "a voz de uma pessoa era alugada por minuto"
  },
  {
   "id": "016",
@@ -221,7 +236,8 @@
   "fonteNome": "CNBC, 2023",
   "fonteUrl": "https://www.cnbc.com/2023/06/21/us-approves-sale-of-cell-cultured-chicken-to-two-start-ups.html",
   "ano": 2023,
-  "imagem": "/cards/016.jpg"
+  "imagem": "/cards/016.jpg",
+  "frase": "a carne crescia em tanques, sem nenhum animal"
  },
  {
   "id": "017",
@@ -235,7 +251,8 @@
   "fonteNome": "TGA, 2023",
   "fonteUrl": "https://www.tga.gov.au/resources/explore-topic/mdma-and-psilocybine-hub",
   "ano": 2023,
-  "imagem": "/cards/017.jpg"
+  "imagem": "/cards/017.jpg",
+  "frase": "cogumelos eram receitados no consultório para cuidar da mente"
  },
  {
   "id": "018",
@@ -249,7 +266,8 @@
   "fonteNome": "NPR, 2018",
   "fonteUrl": "https://www.npr.org/2018/10/22/658808705/thousands-of-swedes-are-inserting-microchips-under-their-skin",
   "ano": 2018,
-  "imagem": "/cards/018.jpg"
+  "imagem": "/cards/018.jpg",
+  "frase": "um chip na mão abria portas e pagava a padaria"
  },
  {
   "id": "019",
@@ -263,7 +281,8 @@
   "fonteNome": "OCDE, Observatório de Inovação no Setor Público",
   "fonteUrl": "https://oecd-opsi.org/innovations/the-irish-citizens-assembly/",
   "ano": null,
-  "imagem": "/cards/019.jpg"
+  "imagem": "/cards/019.jpg",
+  "frase": "cidadãos sorteados decidiam as leis"
  },
  {
   "id": "020",
@@ -277,7 +296,8 @@
   "fonteNome": "Fortune, 2015",
   "fonteUrl": "https://fortune.com/2015/12/16/vitality-air",
   "ano": 2015,
-  "imagem": "/cards/020.jpg"
+  "imagem": "/cards/020.jpg",
+  "frase": "ar puro era vendido em horas, numa redoma"
  },
  {
   "id": "021",
@@ -291,7 +311,8 @@
   "fonteNome": "MIT News, 2024",
   "fonteUrl": "https://news.mit.edu/2024/csail-ceti-explores-sperm-whale-alphabet-0507",
   "ano": 2024,
-  "imagem": "/cards/021.jpg"
+  "imagem": "/cards/021.jpg",
+  "frase": "humanos e baleias conversavam com dicionário"
  },
  {
   "id": "022",
@@ -305,7 +326,8 @@
   "fonteNome": "Apple, 2021",
   "fonteUrl": "https://support.apple.com/en-gb/102631",
   "ano": 2021,
-  "imagem": "/cards/022.jpg"
+  "imagem": "/cards/022.jpg",
+  "frase": "os avós continuavam à mesa como avatares"
  },
  {
   "id": "023",
@@ -319,7 +341,8 @@
   "fonteNome": "Prefeitura de Lahti",
   "fonteUrl": "https://www.lahti.fi/en/news/personal-carbon-trading-scheme-made-lahti-people-question-their-mobility-choices-and-reduce-their-emissions/",
   "ano": null,
-  "imagem": "/cards/023.jpg"
+  "imagem": "/cards/023.jpg",
+  "frase": "cada compra gastava um saldo anual de carbono"
  },
  {
   "id": "024",
@@ -333,7 +356,8 @@
   "fonteNome": "Authors Guild, 2025",
   "fonteUrl": "https://authorsguild.org/news/ag-launches-human-authored-certification-to-preserve-authenticity-in-literature/",
   "ano": 2025,
-  "imagem": "/cards/024.jpg"
+  "imagem": "/cards/024.jpg",
+  "frase": "objetos feitos por gente ganhavam um selo especial"
  },
  {
   "id": "025",
@@ -347,7 +371,8 @@
   "fonteNome": "NBC News, 2025",
   "fonteUrl": "https://www.nbcnews.com/world/europe/albanias-prime-minister-appoints-ai-generated-minister-rcna230963",
   "ano": 2025,
-  "imagem": "/cards/025.jpg"
+  "imagem": "/cards/025.jpg",
+  "frase": "um algoritmo governava a cidade"
  },
  {
   "id": "026",
@@ -361,7 +386,8 @@
   "fonteNome": "USC, 2018",
   "fonteUrl": "https://viterbischool.usc.edu/news/2018/03/prosthetic-memory-system-successful-in-humans-study-finds",
   "ano": 2018,
-  "imagem": "/cards/026.jpg"
+  "imagem": "/cards/026.jpg",
+  "frase": "memórias de viagem eram compradas em cartuchos"
  },
  {
   "id": "027",
@@ -375,7 +401,8 @@
   "fonteNome": "Governo da Califórnia, 2024",
   "fonteUrl": "https://www.gov.ca.gov/2024/10/02/klamath-river-dams-fully-removed-ahead-of-schedule",
   "ano": 2024,
-  "imagem": "/cards/027.jpg"
+  "imagem": "/cards/027.jpg",
+  "frase": "rios enterrados voltavam a correr pelas cidades"
  },
  {
   "id": "028",
@@ -389,7 +416,8 @@
   "fonteNome": "Bloomberg, 2023",
   "fonteUrl": "https://www.bloomberg.com/news/articles/2023-11-23/anthony-levandowski-reboots-the-church-of-artificial-intelligence",
   "ano": 2023,
-  "imagem": "/cards/028.jpg"
+  "imagem": "/cards/028.jpg",
+  "frase": "as pessoas faziam oferendas e perguntas a uma inteligência artificial"
  },
  {
   "id": "029",
@@ -403,7 +431,8 @@
   "fonteNome": "Universidade de Chicago, 2025",
   "fonteUrl": "https://news.uchicago.edu/story/making-prosthetic-limbs-feel-more-real-brain-computer-interfaces",
   "ano": 2025,
-  "imagem": "/cards/029.jpg"
+  "imagem": "/cards/029.jpg",
+  "frase": "próteses sentiam frio, cócegas e carinho"
  },
  {
   "id": "030",
@@ -417,7 +446,8 @@
   "fonteNome": "NBC News, 2024",
   "fonteUrl": "https://www.nbcnews.com/news/world/south-korea-japan-record-low-fertility-2023-rcna140849",
   "ano": 2024,
-  "imagem": "/cards/030.jpg"
+  "imagem": "/cards/030.jpg",
+  "frase": "ter filhos dependia de licença do governo"
  },
  {
   "id": "031",
@@ -431,7 +461,8 @@
   "fonteNome": "Live Science",
   "fonteUrl": "https://www.livescience.com/health/aging/tests-that-measure-biological-age-arent-helpful-for-tracking-your-health-scientists-say",
   "ano": null,
-  "imagem": "/cards/031.jpg"
+  "imagem": "/cards/031.jpg",
+  "frase": "um relógio mostrava quanto tempo de vida restava"
  },
  {
   "id": "032",
@@ -445,6 +476,7 @@
   "fonteNome": "ONU-Habitat, 2022",
   "fonteUrl": "https://unhabitat.org/un-habitat-and-partners-unveil-oceanix-busan-the-worlds-first-prototype-floating-city",
   "ano": 2022,
-  "imagem": "/cards/032.jpg"
+  "imagem": "/cards/032.jpg",
+  "frase": "cidades flutuavam no mar com leis e moeda próprias"
  }
 ]

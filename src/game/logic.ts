@@ -225,7 +225,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       return true
     case 'note':
       if (s.phase !== 'museum' && s.phase !== 'final') return false
-      s.note = String(inp.text || '').slice(0, 200)
+      s.note = String(inp.text || '').slice(0, 600)
       return true
     case 'restart':
     case 'again':
@@ -340,6 +340,26 @@ export function botTick(room: Room, now: number): Updates | null {
   delete u[`seen/${bot}`]
   u.lastAct = now
   return u
+}
+
+// ---------- the museum writes a first draft of the plaque ----------
+
+function joinPt(items: string[]) {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`
+}
+
+export function futureText(room: Room): string {
+  const dug = dugOf(room)
+  const of = (w: Wing) => dug.filter((id) => room.museum?.[id] === w).map((id) => CARD_BY_ID[id].frase)
+  const parts: string[] = []
+  const want = of('want')
+  const avoid = of('avoid')
+  const dispute = of('dispute')
+  if (want.length) parts.push(`Neste futuro desejado, ${joinPt(want)}.`)
+  if (avoid.length) parts.push(`Neste futuro a evitar, ${joinPt(avoid)}.`)
+  if (dispute.length) parts.push(`Ainda em disputa: ${joinPt(dispute)}.`)
+  return parts.join(' ')
 }
 
 // ---------- report ----------

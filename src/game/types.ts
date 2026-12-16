@@ -13,6 +13,8 @@ export type Card = {
   fonteUrl: string
   ano: number | null
   imagem: string
+  /** short line about the world this find comes from; the museum stitches these into the group's text */
+  frase: string
 }
 
 export type Phase = 'lobby' | 'rules' | 'site' | 'questions' | 'museum' | 'final'
@@ -140,6 +142,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Para inaugurar, o grupo escreve a placa: o futuro de vocês numa frase.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. O museu junta as frases dos achados num texto sobre esse futuro; editem à vontade e ele vira a placa de inauguração.',
   },
 ]

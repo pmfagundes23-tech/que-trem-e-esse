@@ -458,3 +458,16 @@ a { color: var(--tq); }
 .timer.out { border-color: var(--amber); }
 .timer.out .timer-clock { color: var(--amber); animation: labpulse 0.8s ease-in-out 3 alternate; }
 .dig-in .timer { margin-bottom: 10px; }
+
+/* v2.3: chapéu do líder e texto do museu */
+.av { position: relative; }
+.av-hat { position: absolute; top: -13px; left: 50%; transform: translateX(-50%) rotate(-8deg); line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.avatars { padding-top: 8px; }
+.team .av { margin-top: 8px; }
+.notebox label { display: flex; flex-direction: column; gap: 6px; }
+.notebox textarea { background: var(--deep); border: 1px solid var(--stone); color: var(--ink); border-radius: 12px; padding: 12px 14px; font: 16px/1.45 'IBM Plex Mono', monospace; resize: vertical; }
+.notebox textarea:focus { border-color: var(--tq); outline: none; }
+.draft { border: 1px dashed var(--tq); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; background: rgba(63, 193, 201, 0.05); }
+.draft-h { font-size: 12px; color: var(--tq); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+.draft p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.5; }
+.group-note.long { font-size: clamp(17px, 2.2vw, 22px); }
