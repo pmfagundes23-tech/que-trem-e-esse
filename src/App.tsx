@@ -127,7 +127,7 @@ export default function App() {
         {view === 'home' && (
           <>
             <p className="welcome">
-              Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Desenterrem 5 achados, mandem pro laboratório do <b>C14</b> e decidam
+              Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Cada um desenterra um achado, mandem pro laboratório do <b>C14</b> e decidam
               juntos o que é futuro desejado e o que é futuro a evitar.
             </p>
             <div className="btns">
@@ -209,8 +209,8 @@ function HowTo({ onBack }: { onBack: () => void }) {
   const steps: { t: string; txt: string; art?: 'dig' | 'c14' | 'museum' }[] = [
     { t: 'Quem conduz cria a expedição', txt: 'Toque em Criar expedição e mostre o código, o QR code ou o link para a turma. Funciona no notebook e no celular.' },
     { t: 'A turma entra', txt: 'Cada pessoa aponta a câmera para o QR code ou abre o link e digita só o nome. De 2 a 5 arqueólogos, todos juntos, sem turnos.' },
-    { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Virem 5 achados.', art: 'dig' },
-    { t: 'Leiam, discutam e mandem pro laboratório', txt: 'O jogo sorteia quem lê cada ficha em voz alta. Discutam que trem é esse. Depois, o laboratório do C14 entrega o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
+    { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Cada um vira um achado na sua vez (de 3 a 5 no total).', art: 'dig' },
+    { t: 'Leiam, discutam e mandem pro laboratório', txt: 'Quem virou lê a ficha em voz alta. Discutam que trem é esse; um cronômetro de 45 segundos ajuda no ritmo. Depois, o laboratório do C14 entrega o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
     { t: 'Conversem', txt: 'Cinco perguntas ajudam a imaginar como era viver nesse futuro. É tudo por voz: ninguém precisa escrever.' },
     { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro desejado ou Futuro a evitar; sem acordo, vai para Em disputa. Para inaugurar, escrevam a placa: o futuro de vocês numa frase.', art: 'museum' },
   ]

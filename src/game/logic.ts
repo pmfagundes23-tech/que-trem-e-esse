@@ -7,6 +7,7 @@ import {
   MIN_PLAYERS,
   QUESTIONS,
   RULES,
+  TIMER_SEC,
   type Card,
   type Input,
   type Layer,
@@ -55,6 +56,33 @@ export function dugOf(room: Room) {
   return arr(room.dug)
 }
 
+/** One find per archaeologist: 3 to 5 in all. */
+export function targetFinds(room: Room) {
+  const n = Object.keys(room.players || {}).length
+  return Math.max(MIN_FINDS, Math.min(MAX_FINDS, n))
+}
+
+/** Whose turn it is to dig the next find: players in the order they joined, round and round. */
+export function turnOf(room: Room, dugCount: number): string {
+  const ids = playersByJoin(room).map(([id]) => id)
+  if (!ids.length) return room.hostId
+  return ids[dugCount % ids.length]
+}
+
+export function timerKeyOf(phase: Phase, step: number, open: OpenCard | null): string {
+  if (phase === 'site' && open) return `card:${open.id}`
+  if (phase === 'questions') return `q:${step}`
+  if (phase === 'museum') return 'museum'
+  return ''
+}
+
+export function timerSeconds(key: string): number {
+  if (key.startsWith('card:')) return TIMER_SEC.card
+  if (key.startsWith('q:')) return TIMER_SEC.question
+  if (key === 'museum') return TIMER_SEC.museum
+  return 0
+}
+
 /** Is the room ready to go on from where it is? Used by the Avançar button. */
 export function canAdvance(room: Room): { ok: boolean; why?: string } {
   const dug = dugOf(room)
@@ -65,7 +93,7 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
     }
     case 'site':
       if (room.open) return { ok: false, why: 'Fechem a ficha aberta primeiro' }
-      if (dug.length < MIN_FINDS) return { ok: false, why: `Virem ${MIN_FINDS} achados (${dug.length} de ${MIN_FINDS})` }
+      if (dug.length < targetFinds(room)) return { ok: false, why: `Cada um vira um achado (${dug.length} de ${targetFinds(room)})` }
       return { ok: true }
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
@@ -92,6 +120,8 @@ type State = {
   sites: Record<string, string[]>
   expedition: number
   note: string
+  timerAt: number
+  timerKey: string
 }
 
 function stateOf(room: Room): State {
@@ -107,20 +137,17 @@ function stateOf(room: Room): State {
     sites: room.sites || newSites(),
     expedition: room.expedition || 1,
     note: room.note || '',
+    timerAt: room.timerAt || 0,
+    timerKey: room.timerKey || '',
   }
 }
 
-/** Draw who reads the ficha aloud: someone who has read the least so far, at random among them. */
-function pickReader(room: Room, readBy: Record<string, string>): string {
-  const ids = playersByJoin(room).map(([id]) => id)
-  if (!ids.length) return room.hostId
-  const count = (id: string) => Object.values(readBy).filter((r) => r === id).length
-  const min = Math.min(...ids.map(count))
-  const pool = ids.filter((id) => count(id) === min)
-  return pool[Math.floor(Math.random() * pool.length)]
-}
-
 function apply(s: State, room: Room, uid: string, inp: Input): boolean {
+  if (inp.kind === 'more') {
+    if (uid !== room.hostId || !s.timerKey) return false
+    s.timerAt += 30000
+    return true
+  }
   switch (inp.kind) {
     case 'next': {
       if (inp.phase !== s.phase || (inp.step || 0) !== s.step) return false
@@ -171,10 +198,11 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       return true
     case 'dig': {
       if (s.phase !== 'site' || s.open || !s.layer) return false
-      if (!s.sites[s.layer]?.includes(inp.id) || s.dug.includes(inp.id) || s.dug.length >= MAX_FINDS) return false
+      if (!s.sites[s.layer]?.includes(inp.id) || s.dug.includes(inp.id) || s.dug.length >= targetFinds(room)) return false
+      if (uid !== turnOf(room, s.dug.length)) return false
       s.dug.push(inp.id)
       s.dugBy[inp.id] = uid
-      s.readBy[inp.id] = pickReader(room, s.readBy)
+      s.readBy[inp.id] = uid
       s.open = { id: inp.id, by: uid, reader: s.readBy[inp.id] }
       return true
     }
@@ -214,6 +242,8 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
         sites: newSites(),
         expedition: s.expedition + 1,
         note: '',
+        timerKey: '',
+        timerAt: 0,
       })
       return true
   }
@@ -232,6 +262,8 @@ function writeState(s: State, u: Updates) {
   u.sites = s.sites
   u.expedition = s.expedition
   u.note = s.note
+  u.timerAt = s.timerAt
+  u.timerKey = s.timerKey
 }
 
 /** Host device only: apply everyone's taps, in the order they arrived. */
@@ -248,6 +280,11 @@ export function hostTick(room: Room, now: number): Updates | null {
     if (apply(s, room, uid, inp)) changed = true
   }
   if (changed) {
+    const key = timerKeyOf(s.phase, s.step, s.open)
+    if (key !== s.timerKey) {
+      s.timerKey = key
+      s.timerAt = now
+    }
     writeState(s, u)
     u.lastAct = now
   }
@@ -280,13 +317,15 @@ export function botTick(room: Room, now: number): Updates | null {
   const bots = botsIn(room)
   if (!bots.length) return null
   if (now - (room.lastAct || 0) < 5000) return null
-  const bot = bots[Math.floor(Math.random() * bots.length)]
+  let bot = bots[Math.floor(Math.random() * bots.length)]
   let inp: Input | null = null
   const dug = dugOf(room)
   if (room.phase === 'site') {
     if (room.open) inp = null
     else if (!room.layer) inp = { kind: 'layer', layer: LAYERS[Math.floor(Math.random() * LAYERS.length)] }
-    else if (dug.length < MIN_FINDS) {
+    else if (dug.length < targetFinds(room) && isBot(turnOf(room, dug.length))) {
+      // a robot only digs on its own turn
+      bot = turnOf(room, dug.length)
       const left = arr(room.sites?.[room.layer]).filter((id) => !dug.includes(id))
       if (left.length) inp = { kind: 'dig', id: left[Math.floor(Math.random() * left.length)] }
     }

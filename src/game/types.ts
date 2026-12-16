@@ -42,6 +42,7 @@ export type Input =
   | { kind: 'again' }
   | { kind: 'restart' }
   | { kind: 'note'; text: string }
+  | { kind: 'more' }
 
 export type SentInput = Input & { n: string; at: number }
 
@@ -68,6 +69,9 @@ export type Room = {
   expedition?: number
   /** the inauguration plaque: one sentence about the group's future (required to inaugurate) */
   note?: string
+  /** soft timer: when the current countdown started, and what it is for (card:ID, q:N, museum) */
+  timerAt?: number
+  timerKey?: string
 }
 
 export const LAYERS: Layer[] = [2100, 2200, 2300, 2500]
@@ -91,9 +95,12 @@ export const LAYER_INFO: Record<Layer, { nota: string; texto: string }> = {
   },
 }
 
-export const MIN_FINDS = 5
+export const MIN_FINDS = 3
 export const MAX_FINDS = 5
 export const MIN_PLAYERS = 2
+
+/** Soft timer, in seconds: it only warns, nothing locks. */
+export const TIMER_SEC = { card: 45, question: 45, museum: 120 }
 export const MAX_PLAYERS = 5
 
 export const QUESTIONS: { t: string; dica: string }[] = [
@@ -122,17 +129,17 @@ export const QUESTIONS: { t: string; dica: string }[] = [
 export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[] = [
   {
     icon: 'dig',
-    t: '1. Escolham uma camada e virem 5 achados',
-    txt: 'Quanto mais funda a camada, mais distante e estranho o futuro. O grupo cava numa camada só. Qualquer um pode tocar num achado enterrado.',
+    t: '1. Escolham uma camada; cada um vira um achado',
+    txt: 'Quanto mais funda a camada, mais distante e estranho o futuro. O grupo cava numa camada só. Cada arqueólogo vira um achado na sua vez (de 3 a 5 no total), e quem virou lê a ficha.',
   },
   {
     icon: 'c14',
     t: '2. A cada achado, discutam o cenário',
-    txt: 'O jogo sorteia quem lê a ficha em voz alta. Discutam: que trem é esse, como vivia quem usava, o que aconteceu antes. Depois mandem pro laboratório: o C14 entrega o sinal de hoje que deu origem ao achado.',
+    txt: 'Quem virou lê a ficha em voz alta. Discutam: que trem é esse, como vivia quem usava, o que aconteceu antes. Um cronômetro de 45 segundos ajuda no ritmo, mas não trava nada. Depois mandem pro laboratório: o C14 entrega o sinal de hoje que deu origem ao achado.',
   },
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Para inaugurar, o grupo escreve a placa: o futuro de vocês numa frase.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Para inaugurar, o grupo escreve a placa: o futuro de vocês numa frase.',
   },
 ]

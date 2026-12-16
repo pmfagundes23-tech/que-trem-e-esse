@@ -450,3 +450,11 @@ a { color: var(--tq); }
   .museum .wings, .final .wings:has(.wing-dispute) { grid-template-columns: 1fr; }
 }
 .notebox b { color: var(--amber); }
+
+/* v2.2: cronômetro suave */
+.timer { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 10px; padding: 6px 8px 6px 14px; width: fit-content; border-radius: 999px; border: 1px solid var(--stone); background: var(--deep); font-size: 13px; color: var(--soft); }
+.timer-clock { font: 700 16px/1 'IBM Plex Mono', monospace; color: var(--tq); min-width: 62px; }
+.timer.low .timer-clock { color: var(--amber); }
+.timer.out { border-color: var(--amber); }
+.timer.out .timer-clock { color: var(--amber); animation: labpulse 0.8s ease-in-out 3 alternate; }
+.dig-in .timer { margin-bottom: 10px; }

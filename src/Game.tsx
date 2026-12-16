@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
-import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report } from './game/logic'
+import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
 import {
   LAYERS,
-  MAX_FINDS,
   MAX_PLAYERS,
   QUESTIONS,
   RULES,
@@ -139,9 +138,9 @@ export function Game({ code, uid, offset, onLeave }: Props) {
       <main className="stage">
         {room.phase === 'lobby' && <Lobby room={room} uid={uid} isHost={isHost} now={now} />}
         {room.phase === 'rules' && <Rules step={room.step || 0} />}
-        {room.phase === 'site' && <Site room={room} uid={uid} send={send} />}
-        {room.phase === 'questions' && <Questions room={room} />}
-        {room.phase === 'museum' && <Museum room={room} send={send} />}
+        {room.phase === 'site' && <Site room={room} uid={uid} send={send} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
+        {room.phase === 'questions' && <Questions room={room} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
+        {room.phase === 'museum' && <Museum room={room} send={send} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
         {room.phase === 'final' && <Final room={room} isHost={isHost} onLeave={onLeave} />}
       </main>
       <BottomBar room={room} uid={uid} isHost={isHost} send={send} />
@@ -222,6 +221,39 @@ function Header({
         Sair
       </button>
     </header>
+  )
+}
+
+// ---------- soft timer: only warns, never locks ----------
+
+function Timer({ room, isHost, now, send }: { room: Room; isHost: boolean; now: () => number; send: (i: Input) => void }) {
+  const key = room.timerKey || ''
+  const total = timerSeconds(key)
+  const [, tick] = useState(0)
+  const warned = useRef('')
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 500)
+    return () => clearInterval(t)
+  }, [])
+  if (!key || !total || !room.timerAt) return null
+  const left = Math.max(0, Math.ceil(total - (now() - room.timerAt) / 1000))
+  const out = left === 0
+  if (out && warned.current !== key + room.timerAt) {
+    warned.current = key + room.timerAt
+    sfx('tap')
+  }
+  const mm = Math.floor(left / 60)
+  const ss = String(left % 60).padStart(2, '0')
+  return (
+    <div className={`timer ${out ? 'out' : left <= 10 ? 'low' : ''}`} role="timer" aria-live="off">
+      <span className="timer-clock">⏱ {mm}:{ss}</span>
+      <span className="timer-txt">{out ? (key === 'museum' ? 'Tempo! Fechem a decisão quando puderem.' : 'Tempo! Sigam quando quiserem.') : 'tempo de conversa'}</span>
+      {isHost && (
+        <button className="b sm ghost" onClick={() => send({ kind: 'more' })}>
+          +30 s
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -424,12 +456,15 @@ function Rules({ step }: { step: number }) {
 
 // ---------- site: soil cross-section ----------
 
-function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) => void }) {
+function Site({ room, uid, send, timer }: { room: Room; uid: string; send: (i: Input) => void; timer: React.ReactNode }) {
   const [peek, setPeek] = useState<string | null>(null)
   const dug = dugOf(room)
   const layer = room.layer || null
   const open = room.open
-  const full = dug.length >= MAX_FINDS
+  const target = targetFinds(room)
+  const full = dug.length >= target
+  const turn = turnOf(room, dug.length)
+  const myTurn = turn === uid
   const openCard = open ? CARD_BY_ID[open.id] : null
 
   useEffect(() => {
@@ -475,7 +510,7 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
                       key={id}
                       className="find"
                       style={{ transform: `rotate(${rot}deg)` }}
-                      disabled={!chosen || !!open || full}
+                      disabled={!chosen || !!open || full || !myTurn}
                       onClick={() => setPeek(id)}
                       aria-label={`Achado enterrado na camada ${l}`}
                     >
@@ -504,11 +539,11 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
               <div className="progress-h">
                 <span>Achados virados</span>
                 <b>
-                  {dug.length} de {MAX_FINDS}
+                  {dug.length} de {target}
                 </b>
               </div>
               <div className="segs">
-                {Array.from({ length: MAX_FINDS }, (_, i) => (
+                {Array.from({ length: target }, (_, i) => (
                   <i key={i} className={i < dug.length ? 'on' : ''} />
                 ))}
               </div>
@@ -525,9 +560,15 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
                   )}
                 </>
               ) : full ? (
-                <>Os 5 achados estão fora da terra. Toquem em Terminar escavação.</>
+                <>Cada um já virou seu achado. Toquem em Terminar escavação.</>
+              ) : myTurn ? (
+                <>
+                  <b>Sua vez!</b> Toque num “?” da camada {layer}. Quem vira, lê a ficha em voz alta.
+                </>
               ) : (
-                <>Qualquer um pode tocar num “?” da camada {layer}. O jogo sorteia quem lê cada ficha.</>
+                <>
+                  Vez de <b>{name(room, turn)}</b>. Só {name(room, turn)} pode tocar num “?” agora.
+                </>
               )}
             </div>
             {dug.length > 0 && (
@@ -560,6 +601,7 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
       {open && openCard && (
         <div className="overlay">
           <div className="dig-in wide" key={open.id}>
+            {timer}
             <Ficha
               card={openCard}
               dated={open.dated}
@@ -592,7 +634,7 @@ function useViewer() {
 
 // ---------- questions ----------
 
-function Questions({ room }: { room: Room }) {
+function Questions({ room, timer }: { room: Room; timer: React.ReactNode }) {
   const step = Math.min(room.step || 0, QUESTIONS.length - 1)
   const q = QUESTIONS[step]
   const dug = dugOf(room)
@@ -602,6 +644,7 @@ function Questions({ room }: { room: Room }) {
       <p className="kicker">
         Imaginar o futuro · pergunta {step + 1} de {QUESTIONS.length}
       </p>
+      {timer}
       <div className="q-card" key={step}>
         <h1>{q.t}</h1>
         <p>{q.dica}</p>
@@ -619,7 +662,7 @@ function Questions({ room }: { room: Room }) {
 
 // ---------- museum: drag (or tap) into a wing ----------
 
-function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
+function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; timer: React.ReactNode }) {
   const dug = dugOf(room)
   const museum = room.museum || {}
   const [sel, setSel] = useState<string | null>(null)
@@ -707,6 +750,7 @@ function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
     <section className="museum">
       <p className="kicker">Museu do Futuro</p>
       <h1 className="center">Cada achado vai para uma ala</h1>
+      {timer}
       <p className="center lead">
         Arrastem os achados, ou toquem num achado e depois na ala. Decidam juntos: esse futuro é desejado ou é para evitar? Sem acordo, o achado fica Em disputa. Vale mudar de ideia.
       </p>

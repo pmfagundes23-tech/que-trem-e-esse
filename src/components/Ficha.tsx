@@ -91,7 +91,7 @@ export function Ficha({
       </div>
       <div className="ficha-main">
       <h2 className="ficha-nome">{card.nome}</h2>
-      {by && <p className="ficha-by">desenterrado por {by}</p>}
+      {by && (dated || !reader) && <p className="ficha-by">desenterrado por {by}</p>}
       {reader && !dated && (
         <p className="ficha-reader">
           <b>{reader}</b> lê a ficha em voz alta
