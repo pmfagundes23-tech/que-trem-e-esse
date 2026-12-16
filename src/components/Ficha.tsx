@@ -61,7 +61,6 @@ export function Ficha({
   onClose?: () => void
   closeLabel?: string
 }) {
-  const [verFicha, setVerFicha] = useState(false)
   // suspense: when the ficha goes to the lab while open, everyone waits ~2 s for the laudo
   const [lab, setLab] = useState(false)
   const wasDated = useRef(!!dated)
@@ -75,7 +74,11 @@ export function Ficha({
     wasDated.current = !!dated
   }, [dated])
   const showLaudo = dated && !lab
-  const showPaper = !showLaudo || verFicha
+  // the ficha stays on screen after the lab: the laudo is added below it, nothing disappears
+  const laudoRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (showLaudo && laudoRef.current) laudoRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [showLaudo])
   return (
     <article className={`ficha ${dated ? 'is-dated' : ''}`}>
       <header className="ficha-h">
@@ -103,17 +106,7 @@ export function Ficha({
           Analisando no laboratório do C14…
         </div>
       )}
-      {showLaudo && (
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={!verFicha} className={!verFicha ? 'on' : ''} onClick={() => setVerFicha(false)}>
-            Laudo C14
-          </button>
-          <button role="tab" aria-selected={verFicha} className={verFicha ? 'on' : ''} onClick={() => setVerFicha(true)}>
-            Ficha do achado
-          </button>
-        </div>
-      )}
-      {showPaper && (
+      {(
         <div className="paper">
           <p>
             <b>O que é</b>
@@ -128,8 +121,8 @@ export function Ficha({
           </div>
         </div>
       )}
-      {showLaudo && !verFicha && (
-        <div className="laudo">
+      {showLaudo && (
+        <div className="laudo" ref={laudoRef}>
           <span className="c14-stamp" aria-hidden="true">LAUDO C14</span>
           <div className="laudo-h">
             <span>Carbono 14 · de onde veio esse trem</span>
