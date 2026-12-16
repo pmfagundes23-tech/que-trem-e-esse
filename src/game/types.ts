@@ -13,6 +13,8 @@ export type Card = {
   fonteUrl: string
   ano: number | null
   imagem: string
+  /** what the lab thinks it was: shown in the C14 report, after the group's guess */
+  oQueEra?: string
   /** short line about the world this find comes from; the museum stitches these into the group's text */
   frase: string
 }
@@ -51,6 +53,9 @@ export type Input =
   | { kind: 'restart' }
   | { kind: 'note'; text: string }
   | { kind: 'plaque'; wing: Wing; text: string }
+  | { kind: 'vote'; id: string; wing: 'want' | 'avoid' }
+  | { kind: 'reveal' }
+  | { kind: 'nextVote' }
   | { kind: 'more' }
 
 export type SentInput = Input & { n: string; at: number }
@@ -80,6 +85,10 @@ export type Room = {
   note?: string
   /** the little plaque the group writes under each wing that has finds */
   plaques?: Partial<Record<Wing, string>>
+  /** secret votes in the museum: card id -> player -> wing */
+  ballots?: Record<string, Record<string, 'want' | 'avoid'>>
+  /** the find whose votes are on screen right now (everyone sees them at once) */
+  reveal?: string | null
   /** soft timer: when the current countdown started, and what it is for (card:ID, q:N, museum) */
   timerAt?: number
   timerKey?: string
@@ -151,6 +160,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Em cada ala, o grupo escreve a plaquinha: como se vive nesse futuro (ou por que não houve acordo). No fim, deem um título à exposição e inaugurem.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Para cada achado, cada um vota em segredo no celular: desejado ou a evitar. Os votos aparecem todos de uma vez. Todo mundo igual, o achado vai para a ala; deu diferença, vai para Em disputa, e quem discordou defende o voto. Se quiserem, deem um título à exposição e inaugurem.',
   },
 ]

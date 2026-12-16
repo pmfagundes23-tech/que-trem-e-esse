@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
-import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
+import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf, voteTarget } from './game/logic'
 import {
   LAYERS,
   MAX_PLAYERS,
@@ -83,7 +83,8 @@ export function Game({ code, uid, offset, onLeave }: Props) {
       setTimeout(() => sfx('reveal'), 300)
     }
     if (room.open?.dated && !p.open?.dated && room.open.id === p.open?.id) sfx('c14')
-    if (JSON.stringify(room.museum || {}) !== JSON.stringify(p.museum || {})) sfx('place')
+    if (room.reveal && room.reveal !== p.reveal) sfx('c14')
+    else if (JSON.stringify(room.museum || {}) !== JSON.stringify(p.museum || {})) sfx('place')
     if (room.phase !== p.phase || room.step !== p.step) sfx('tap')
   }, [room])
 
@@ -141,7 +142,7 @@ export function Game({ code, uid, offset, onLeave }: Props) {
         {room.phase === 'rules' && <Rules step={room.step || 0} />}
         {room.phase === 'site' && <Site room={room} uid={uid} send={send} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
         {room.phase === 'questions' && <Questions room={room} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
-        {room.phase === 'museum' && <Museum room={room} send={send} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
+        {room.phase === 'museum' && <Museum room={room} uid={uid} isHost={isHost} send={send} timer={<Timer room={room} isHost={isHost} now={now} send={send} />} />}
         {room.phase === 'final' && <Final room={room} isHost={isHost} onLeave={onLeave} />}
       </main>
       <BottomBar room={room} uid={uid} isHost={isHost} send={send} />
@@ -673,7 +674,7 @@ function Questions({ room, timer }: { room: Room; timer: React.ReactNode }) {
 
 // ---------- museum: drag (or tap) into a wing ----------
 
-function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; timer: React.ReactNode }) {
+function Museum({ room, uid, isHost, send, timer }: { room: Room; uid: string; isHost: boolean; send: (i: Input) => void; timer: React.ReactNode }) {
   const dug = dugOf(room)
   const museum = room.museum || {}
   const [sel, setSel] = useState<string | null>(null)
@@ -751,17 +752,6 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
       <h2>{title}</h2>
       <p className="small">{sub}</p>
       <div className="wing-items">{dug.filter((id) => museum[id] === w).map(piece)}</div>
-      {dug.some((id) => museum[id] === w) && (
-        <Editable
-          className="plaque-edit"
-          label={PLAQUE_START[w]}
-          value={room.plaques?.[w] || ''}
-          rows={3}
-          max={400}
-          placeholder={w === 'dispute' ? '…' : 'como é um dia comum, quem manda, o que mudou…'}
-          onSave={(text) => send({ kind: 'plaque', wing: w, text })}
-        />
-      )}
       {sel && <span className="drop-hint">Toque aqui para pôr o achado nesta ala</span>}
     </div>
   )
@@ -774,11 +764,10 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
       <h1 className="center">Cada achado vai para uma ala</h1>
       {timer}
       <p className="center lead">
-        Arrastem os achados, ou toquem num achado e depois na ala. Decidam juntos: esse futuro é desejado ou é para evitar? Sem acordo, o achado fica Em disputa. Depois, escrevam a plaquinha de cada ala e deem um título para a exposição.
+        Um achado por vez, cada um vota em segredo: esse futuro é desejado ou é para evitar? Os votos aparecem todos juntos. Deu diferença, o achado vai para Em disputa, e quem discordou defende o voto.
       </p>
-      <div className={`tray ${over === 'tray' ? 'over' : ''}`} data-zone="tray" onClick={() => sel && museum[sel] && place(sel, null)}>
-        {free.length ? free.map(piece) : <span className="small">Todos os achados já estão no museu.</span>}
-      </div>
+      <VoteBox room={room} uid={uid} isHost={isHost} send={send} onView={view} />
+      {!free.length && <p className="small center">Mudaram de ideia depois da conversa? Dá para arrastar um achado para outra ala.</p>}
       <div className="wings">
         {wing('want', WING_NAMES.want, 'o que vale a pena ajudar a existir')}
         {wing('avoid', WING_NAMES.avoid, 'o que precisamos impedir desde já')}
@@ -795,18 +784,119 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
   )
 }
 
+const TITLE_IDEAS = [
+  'O Mundo que Quase Foi',
+  'Lembranças de Amanhã',
+  'Trens do Futuro',
+  'Coisas que Ainda Não Existem',
+  'O Que Deixamos Enterrado',
+  'Futuros em Disputa',
+  'Achados e Perdidos do Ano 3000',
+  'Antes Que Seja Tarde',
+  'O Futuro Tem Dono?',
+  'Saudade do Que Não Vivemos',
+]
+
 function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
+  const dice = () => {
+    const pool = TITLE_IDEAS.filter((t) => t !== room.note)
+    send({ kind: 'note', text: pool[Math.floor(Math.random() * pool.length)] })
+  }
   return (
     <div className="notebox">
       <Editable
         label="Exposição:"
-        hint="deem um título para esse futuro; sem ele, a exposição não abre"
+        hint="opcional: deem um título para esse futuro, se quiserem"
         value={room.note || ''}
         rows={1}
         max={120}
         placeholder="o título que vocês escolherem"
         onSave={(text) => send({ kind: 'note', text })}
       />
+      <button className="b sm ghost dice" onClick={dice} title="Sortear uma ideia de título">
+        🎲 sortear ideia
+      </button>
+    </div>
+  )
+}
+
+function VoteBox({
+  room,
+  uid,
+  isHost,
+  send,
+  onView,
+}: {
+  room: Room
+  uid: string
+  isHost: boolean
+  send: (i: Input) => void
+  onView: (id: string) => void
+}) {
+  const dug = dugOf(room)
+  const players = playersByJoin(room)
+  if (room.reveal) {
+    const id = room.reveal
+    const c = CARD_BY_ID[id]
+    const b = room.ballots?.[id] || {}
+    const w = room.museum?.[id]
+    const left = voteTarget(dug, room.museum || {})
+    return (
+      <div className={`votebox reveal wing-${w}`}>
+        <div className="vote-card">
+          <MiniCard card={c} onClick={() => onView(id)} />
+        </div>
+        <div className="vote-main">
+          <p className="kicker">1, 2, 3, já!</p>
+          <ul className="ballots">
+            {players.map(([p, pl]) => (
+              <li key={p} className={b[p] ? `v-${b[p]}` : 'v-none'}>
+                <b>{pl.name}</b> {b[p] === 'want' ? 'desejado' : b[p] === 'avoid' ? 'a evitar' : 'não votou'}
+              </li>
+            ))}
+          </ul>
+          <h2>{w === 'dispute' ? 'Em disputa! Quem discordou, defenda seu voto.' : `Todo mundo junto: ${WING_NAMES[w as Wing]}.`}</h2>
+          <button className="b am" onClick={() => send({ kind: 'nextVote' })}>
+            {left ? 'Próximo achado →' : 'Ver o museu →'}
+          </button>
+        </div>
+      </div>
+    )
+  }
+  const id = voteTarget(dug, room.museum || {})
+  if (!id) return null
+  const c = CARD_BY_ID[id]
+  const b = room.ballots?.[id] || {}
+  const mine = b[uid]
+  const n = Object.keys(b).length
+  return (
+    <div className="votebox">
+      <div className="vote-card">
+        <MiniCard card={c} onClick={() => onView(id)} />
+      </div>
+      <div className="vote-main">
+        <p className="kicker">
+          Achado {dug.indexOf(id) + 1} de {dug.length} · voto secreto
+        </p>
+        <h2>Esse futuro é…</h2>
+        <div className="vote-btns">
+          <button className={`b vote-want ${mine === 'want' ? 'on' : ''}`} onClick={() => send({ kind: 'vote', id, wing: 'want' })}>
+            desejado
+          </button>
+          <button className={`b vote-avoid ${mine === 'avoid' ? 'on' : ''}`} onClick={() => send({ kind: 'vote', id, wing: 'avoid' })}>
+            a evitar
+          </button>
+        </div>
+        <p className="small">
+          {mine ? 'Seu voto está guardado; dá para trocar até o último votar. ' : ''}
+          Já votaram {n} de {players.length}: {players.filter(([p]) => b[p]).map(([, pl]) => pl.name).join(', ') || 'ninguém ainda'}.
+        </p>
+        {isHost && n > 0 && n < players.length && (
+          <button className="b sm ghost" onClick={() => send({ kind: 'reveal' })}>
+            Revelar agora (alguém sumiu?)
+          </button>
+        )}
+      </div>
     </div>
   )
 }

@@ -98,10 +98,8 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
       return { ok: true }
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
-      if (placed < dug.length) return { ok: false, why: `Ponham todos os achados numa ala (${placed} de ${dug.length})` }
-      const used = (['want', 'avoid', 'dispute'] as Wing[]).filter((w) => dug.some((id) => room.museum?.[id] === w))
-      if (used.some((w) => !(room.plaques?.[w] || '').trim())) return { ok: false, why: 'Escrevam a plaquinha de cada ala' }
-      if (!(room.note || '').trim()) return { ok: false, why: 'Deem um título para a exposição' }
+      if (placed < dug.length) return { ok: false, why: `Votem em todos os achados (${placed} de ${dug.length})` }
+      if (room.reveal) return { ok: false, why: 'Vejam o resultado e toquem em Próximo' }
       return { ok: true }
     }
     case 'final':
@@ -124,6 +122,8 @@ type State = {
   expedition: number
   note: string
   plaques: Partial<Record<Wing, string>>
+  ballots: Record<string, Record<string, 'want' | 'avoid'>>
+  reveal: string | null
   timerAt: number
   timerKey: string
 }
@@ -142,9 +142,23 @@ function stateOf(room: Room): State {
     expedition: room.expedition || 1,
     note: room.note || '',
     plaques: { ...(room.plaques || {}) },
+    ballots: JSON.parse(JSON.stringify(room.ballots || {})),
+    reveal: room.reveal || null,
     timerAt: room.timerAt || 0,
     timerKey: room.timerKey || '',
   }
+}
+
+/** The next find waiting for votes, in the order it was dug. */
+export function voteTarget(dug: string[], museum: Record<string, Wing>): string | null {
+  return dug.find((id) => !museum[id]) || null
+}
+
+/** Votes are opened: everyone the same -> that wing; any difference -> Em disputa. */
+function settle(s: State, id: string) {
+  const v = Object.values(s.ballots[id] || {})
+  s.museum[id] = v.length && v.every((x) => x === v[0]) ? v[0] : 'dispute'
+  s.reveal = id
 }
 
 function apply(s: State, room: Room, uid: string, inp: Input): boolean {
@@ -156,7 +170,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
   switch (inp.kind) {
     case 'next': {
       if (inp.phase !== s.phase || (inp.step || 0) !== s.step) return false
-      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum, note: s.note, plaques: s.plaques } as Room
+      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum, note: s.note, plaques: s.plaques, reveal: s.reveal } as Room
       if (!canAdvance(fake).ok) return false
       if (s.phase === 'lobby') {
         if (uid !== room.hostId) return false
@@ -232,6 +246,24 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       if (s.phase !== 'museum' && s.phase !== 'final') return false
       s.note = String(inp.text || '').slice(0, 120)
       return true
+    case 'vote': {
+      if (s.phase !== 'museum' || s.reveal || inp.id !== voteTarget(s.dug, s.museum)) return false
+      if (inp.wing !== 'want' && inp.wing !== 'avoid') return false
+      s.ballots[inp.id] = { ...(s.ballots[inp.id] || {}), [uid]: inp.wing }
+      const ids = Object.keys(room.players || {})
+      if (ids.every((p) => s.ballots[inp.id]?.[p])) settle(s, inp.id)
+      return true
+    }
+    case 'reveal': {
+      const id = voteTarget(s.dug, s.museum)
+      if (s.phase !== 'museum' || s.reveal || !id || uid !== room.hostId || !Object.keys(s.ballots[id] || {}).length) return false
+      settle(s, id)
+      return true
+    }
+    case 'nextVote':
+      if (s.phase !== 'museum' || !s.reveal) return false
+      s.reveal = null
+      return true
     case 'plaque':
       if (s.phase !== 'museum' || !['want', 'avoid', 'dispute'].includes(inp.wing)) return false
       s.plaques[inp.wing] = String(inp.text || '').slice(0, 400)
@@ -252,6 +284,8 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
         expedition: s.expedition + 1,
         note: '',
         plaques: {},
+        ballots: {},
+        reveal: null,
         timerKey: '',
         timerAt: 0,
       })
@@ -273,6 +307,8 @@ function writeState(s: State, u: Updates) {
   u.expedition = s.expedition
   u.note = s.note
   u.plaques = s.plaques
+  u.ballots = s.ballots
+  u.reveal = s.reveal
   u.timerAt = s.timerAt
   u.timerKey = s.timerKey
 }
@@ -340,10 +376,13 @@ export function botTick(room: Room, now: number): Updates | null {
       const left = arr(room.sites?.[room.layer]).filter((id) => !dug.includes(id))
       if (left.length) inp = { kind: 'dig', id: left[Math.floor(Math.random() * left.length)] }
     }
-  } else if (room.phase === 'museum') {
-    const free = dug.filter((id) => !room.museum?.[id])
-    const wings: Wing[] = ['want', 'avoid', 'dispute']
-    if (free.length) inp = { kind: 'place', id: free[0], wing: wings[Math.floor(Math.random() * wings.length)] }
+  } else if (room.phase === 'museum' && !room.reveal) {
+    const id = voteTarget(dug, room.museum || {})
+    const waiting = bots.filter((b) => !room.ballots?.[id || '']?.[b])
+    if (id && waiting.length) {
+      bot = waiting[0]
+      inp = { kind: 'vote', id, wing: Math.random() < 0.5 ? 'want' : 'avoid' }
+    }
   }
   if (!inp) return { lastAct: now }
   const fake: Room = { ...room, input: { [bot]: { ...inp, n: `b${now}`, at: now } } }
@@ -359,7 +398,9 @@ export function report(room: Room): string {
   const dug = dugOf(room)
   const line = (id: string) => {
     const c = CARD_BY_ID[id]
-    return `• #${c.id} ${c.nome} (camada ${c.camada}, ${c.area}). Sinal de hoje: ${c.sinal} Fonte: ${c.fonteNome}, ${c.fonteUrl}`
+    const b = room.ballots?.[id] || {}
+    const votes = Object.entries(b).map(([p, w]) => `${name(room, p)}: ${w === 'want' ? 'desejado' : 'a evitar'}`).join('; ')
+    return `• #${c.id} ${c.nome} (camada ${c.camada}, ${c.area}). Sinal de hoje: ${c.sinal} Fonte: ${c.fonteNome}, ${c.fonteUrl}${votes ? ` Votos: ${votes}.` : ''}`
   }
   const want = dug.filter((id) => room.museum?.[id] === 'want')
   const avoid = dug.filter((id) => room.museum?.[id] === 'avoid')

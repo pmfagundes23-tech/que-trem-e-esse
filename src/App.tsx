@@ -212,7 +212,7 @@ function HowTo({ onBack }: { onBack: () => void }) {
     { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Cada um vira um achado na sua vez (de 3 a 5 no total).', art: 'dig' },
     { t: 'Leiam, discutam e mandem pro laboratório', txt: 'Quem virou lê a ficha em voz alta. Discutam que trem é esse; um cronômetro de 45 segundos ajuda no ritmo. Depois, o laboratório do C14 entrega o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
     { t: 'Conversem', txt: 'Cinco perguntas ajudam a imaginar como era viver nesse futuro. É tudo por voz: ninguém precisa escrever.' },
-    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro desejado ou Futuro a evitar; sem acordo, vai para Em disputa. Em cada ala, escrevam a plaquinha: como se vive nesse futuro. No fim, deem um título e inaugurem a exposição.', art: 'museum' },
+    { t: 'Montem o Museu do Futuro', txt: 'Um achado por vez, cada um vota em segredo: desejado ou a evitar. Os votos aparecem juntos; deu diferença, vai para Em disputa e quem discordou defende. Título da exposição é opcional.', art: 'museum' },
   ]
   return (
     <section className="howto">

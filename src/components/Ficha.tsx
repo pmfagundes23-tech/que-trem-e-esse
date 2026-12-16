@@ -124,7 +124,7 @@ export function Ficha({
             {card.comoFuncionava}
           </p>
           <div className="pista">
-            <b>Pista:</b> {card.pista}
+            <b>Nota de campo:</b> {card.pista}
           </div>
         </div>
       )}
@@ -136,6 +136,12 @@ export function Ficha({
             <span className="laudo-ano">{card.ano ? `sinal datado de ${card.ano}` : 'sinal do seu tempo'}</span>
           </div>
           <p className="laudo-big">Isso já começou a existir no seu tempo.</p>
+          {card.oQueEra && (
+            <p className="laudo-sinal">
+              <b>O que o laboratório acha que era</b>
+              {card.oQueEra[0].toUpperCase() + card.oQueEra.slice(1)}
+            </p>
+          )}
           <p className="laudo-sinal">
             <b>Sinal de hoje</b>
             {card.sinal}
