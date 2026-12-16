@@ -70,8 +70,9 @@ export function turnOf(room: Room, dugCount: number): string {
   return ids[dugCount % ids.length]
 }
 
-export function timerKeyOf(phase: Phase, step: number, open: OpenCard | null): string {
+export function timerKeyOf(phase: Phase, step: number, open: OpenCard | null, talk: string | null = null): string {
   if (phase === 'site' && open) return `card:${open.id}`
+  if (phase === 'museum' && talk) return `talk:${talk}`
   if (phase === 'questions') return `q:${step}`
   if (phase === 'museum') return 'museum'
   return ''
@@ -80,6 +81,7 @@ export function timerKeyOf(phase: Phase, step: number, open: OpenCard | null): s
 export function timerSeconds(key: string): number {
   if (key.startsWith('card:')) return TIMER_SEC.card
   if (key.startsWith('q:')) return TIMER_SEC.question
+  if (key.startsWith('talk:')) return TIMER_SEC.talk
   if (key === 'museum') return TIMER_SEC.museum
   return 0
 }
@@ -99,7 +101,7 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
       if (placed < dug.length) return { ok: false, why: `Votem em todos os achados (${placed} de ${dug.length})` }
-      if (room.reveal) return { ok: false, why: 'Vejam o resultado e toquem em Próximo' }
+      if (room.reveal) return { ok: false, why: room.museum?.[room.reveal] ? 'Vejam o resultado e toquem em Próximo' : 'Terminem a conversa do achado' }
       return { ok: true }
     }
     case 'final':
@@ -154,11 +156,24 @@ export function voteTarget(dug: string[], museum: Record<string, Wing>): string 
   return dug.find((id) => !museum[id]) || null
 }
 
-/** Votes are opened: everyone the same -> that wing; any difference -> Em disputa. */
-function settle(s: State, id: string) {
+/** Achado being talked over: votes shown, still open to change. */
+export function talkOf(room: { reveal?: string | null; museum?: Record<string, Wing> }): string | null {
+  return room.reveal && !room.museum?.[room.reveal] ? room.reveal : null
+}
+
+/** Votes are shown all at once. Everyone the same -> that wing at once; otherwise the group talks first. */
+function openVotes(s: State, id: string) {
   const v = Object.values(s.ballots[id] || {})
-  s.museum[id] = v.length && v.every((x) => x === v[0]) ? v[0] : 'dispute'
   s.reveal = id
+  if (v.length && v.every((x) => x === v[0])) s.museum[id] = v[0]
+}
+
+/** End of the talk: the majority wins; a tie goes to Em disputa. */
+function closeVotes(s: State, id: string) {
+  const v = Object.values(s.ballots[id] || {})
+  const want = v.filter((x) => x === 'want').length
+  const avoid = v.length - want
+  s.museum[id] = want > avoid ? 'want' : avoid > want ? 'avoid' : 'dispute'
 }
 
 function apply(s: State, room: Room, uid: string, inp: Input): boolean {
@@ -247,21 +262,29 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       s.note = String(inp.text || '').slice(0, 120)
       return true
     case 'vote': {
-      if (s.phase !== 'museum' || s.reveal || inp.id !== voteTarget(s.dug, s.museum)) return false
+      if (s.phase !== 'museum' || inp.id !== voteTarget(s.dug, s.museum)) return false
+      if (s.reveal && s.reveal !== inp.id) return false
       if (inp.wing !== 'want' && inp.wing !== 'avoid') return false
       s.ballots[inp.id] = { ...(s.ballots[inp.id] || {}), [uid]: inp.wing }
+      if (s.reveal) return true // changing one's mind during the talk
       const ids = Object.keys(room.players || {})
-      if (ids.every((p) => s.ballots[inp.id]?.[p])) settle(s, inp.id)
+      if (ids.every((p) => s.ballots[inp.id]?.[p])) openVotes(s, inp.id)
       return true
     }
     case 'reveal': {
       const id = voteTarget(s.dug, s.museum)
       if (s.phase !== 'museum' || s.reveal || !id || uid !== room.hostId || !Object.keys(s.ballots[id] || {}).length) return false
-      settle(s, id)
+      openVotes(s, id)
+      return true
+    }
+    case 'closeVote': {
+      const id = talkOf(s)
+      if (s.phase !== 'museum' || !id || inp.id !== id) return false
+      closeVotes(s, id)
       return true
     }
     case 'nextVote':
-      if (s.phase !== 'museum' || !s.reveal) return false
+      if (s.phase !== 'museum' || !s.reveal || !s.museum[s.reveal]) return false
       s.reveal = null
       return true
     case 'plaque':
@@ -327,7 +350,7 @@ export function hostTick(room: Room, now: number): Updates | null {
     if (apply(s, room, uid, inp)) changed = true
   }
   if (changed) {
-    const key = timerKeyOf(s.phase, s.step, s.open)
+    const key = timerKeyOf(s.phase, s.step, s.open, talkOf(s))
     if (key !== s.timerKey) {
       s.timerKey = key
       s.timerAt = now

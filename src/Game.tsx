@@ -248,13 +248,23 @@ function Timer({ room, isHost, now, send }: { room: Room; isHost: boolean; now: 
   if (out && warned.current !== key + room.timerAt) {
     warned.current = key + room.timerAt
     sfx('tap')
+    // end of the talk over a find: the host's device closes the vote (majority wins)
+    if (isHost && key.startsWith('talk:')) send({ kind: 'closeVote', id: key.slice(5) })
   }
   const mm = Math.floor(left / 60)
   const ss = String(left % 60).padStart(2, '0')
   return (
     <div className={`timer ${out ? 'out' : left <= 10 ? 'low' : ''}`} role="timer" aria-live="off">
       <span className="timer-clock">⏱ {mm}:{ss}</span>
-      <span className="timer-txt">{out ? (key === 'museum' ? 'Tempo! Fechem a decisão quando puderem.' : 'Tempo! Sigam quando quiserem.') : 'tempo de conversa'}</span>
+      <span className="timer-txt">{out
+          ? key === 'museum'
+            ? 'Tempo! Fechem a decisão quando puderem.'
+            : key.startsWith('talk:')
+              ? 'Tempo! Vale a maioria.'
+              : 'Tempo! Sigam quando quiserem.'
+          : key.startsWith('talk:')
+            ? 'conversa: dá para trocar o voto'
+            : 'tempo de conversa'}</span>
       {isHost && (
         <button className="b sm ghost" onClick={() => send({ kind: 'more' })}>
           +30 s
@@ -764,7 +774,7 @@ function Museum({ room, uid, isHost, send, timer }: { room: Room; uid: string; i
       <h1 className="center">Cada achado vai para uma ala</h1>
       {timer}
       <p className="center lead">
-        Um achado por vez, cada um vota em segredo: esse futuro é desejado ou é para evitar? Os votos aparecem todos juntos. Deu diferença, o achado vai para Em disputa, e quem discordou defende o voto.
+        Um achado por vez, cada um vota em segredo: esse futuro é desejado ou é para evitar? Os votos aparecem todos juntos. Deu diferença? Conversem e troquem o voto se quiserem: no fim vale a maioria, e empate vai para Em disputa.
       </p>
       <VoteBox room={room} uid={uid} isHost={isHost} send={send} onView={view} />
       {!free.length && <p className="small center">Mudaram de ideia depois da conversa? Dá para arrastar um achado para outra ala.</p>}
@@ -841,6 +851,45 @@ function VoteBox({
     const b = room.ballots?.[id] || {}
     const w = room.museum?.[id]
     const left = voteTarget(dug, room.museum || {})
+    if (!w) {
+      // the talk: votes are shown, anyone may still change theirs
+      const mine = b[uid]
+      const nw = Object.values(b).filter((x) => x === 'want').length
+      const na = Object.values(b).filter((x) => x === 'avoid').length
+      return (
+        <div className="votebox reveal talk">
+          <div className="vote-card">
+            <MiniCard card={c} onClick={() => onView(id)} />
+          </div>
+          <div className="vote-main">
+            <p className="kicker">1, 2, 3, já! · deu diferença</p>
+            <ul className="ballots">
+              {players.map(([p, pl]) => (
+                <li key={p} className={b[p] ? `v-${b[p]}` : 'v-none'}>
+                  <b>{pl.name}</b> {b[p] === 'want' ? 'desejado' : b[p] === 'avoid' ? 'a evitar' : 'não votou'}
+                </li>
+              ))}
+            </ul>
+            <h2>Conversem! Quem votou diferente, defenda seu voto.</h2>
+            <p className="small">
+              Agora: {nw} desejado × {na} a evitar. Dá para trocar o voto até o tempo acabar; no fim vale a maioria, e empate vai para Em disputa.
+            </p>
+            <div className="vote-btns">
+              <button className={`b vote-want ${mine === 'want' ? 'on' : ''}`} onClick={() => send({ kind: 'vote', id, wing: 'want' })}>
+                desejado
+              </button>
+              <button className={`b vote-avoid ${mine === 'avoid' ? 'on' : ''}`} onClick={() => send({ kind: 'vote', id, wing: 'avoid' })}>
+                a evitar
+              </button>
+            </div>
+            <button className="b sm ghost" onClick={() => send({ kind: 'closeVote', id })}>
+              Já decidimos
+            </button>
+          </div>
+        </div>
+      )
+    }
+    const talked = Object.values(b).some((x) => x !== Object.values(b)[0])
     return (
       <div className={`votebox reveal wing-${w}`}>
         <div className="vote-card">
@@ -855,7 +904,13 @@ function VoteBox({
               </li>
             ))}
           </ul>
-          <h2>{w === 'dispute' ? 'Em disputa! Quem discordou, defenda seu voto.' : `Todo mundo junto: ${WING_NAMES[w as Wing]}.`}</h2>
+          <h2>
+            {w === 'dispute'
+              ? 'Empate! Vai para Em disputa.'
+              : talked
+                ? `A maioria decidiu: ${WING_NAMES[w as Wing]}.`
+                : `Todo mundo junto: ${WING_NAMES[w as Wing]}.`}
+          </h2>
           <button className="b am" onClick={() => send({ kind: 'nextVote' })}>
             {left ? 'Próximo achado →' : 'Ver o museu →'}
           </button>
@@ -888,7 +943,7 @@ function VoteBox({
           </button>
         </div>
         <p className="small">
-          {mine ? 'Seu voto está guardado; dá para trocar até o último votar. ' : ''}
+          {mine ? 'Seu voto está guardado; dá para trocar até o último votar. ' : 'Ninguém vê o seu voto até todo mundo votar. '}
           Já votaram {n} de {players.length}: {players.filter(([p]) => b[p]).map(([, pl]) => pl.name).join(', ') || 'ninguém ainda'}.
         </p>
         {isHost && n > 0 && n < players.length && (

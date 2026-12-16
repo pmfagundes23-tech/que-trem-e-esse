@@ -56,6 +56,7 @@ export type Input =
   | { kind: 'vote'; id: string; wing: 'want' | 'avoid' }
   | { kind: 'reveal' }
   | { kind: 'nextVote' }
+  | { kind: 'closeVote'; id: string }
   | { kind: 'more' }
 
 export type SentInput = Input & { n: string; at: number }
@@ -120,7 +121,7 @@ export const MAX_FINDS = 5
 export const MIN_PLAYERS = 2
 
 /** Soft timer, in seconds: it only warns, nothing locks. */
-export const TIMER_SEC = { card: 45, question: 45, museum: 120 }
+export const TIMER_SEC = { card: 45, question: 45, museum: 120, talk: 45 }
 export const MAX_PLAYERS = 5
 
 export const QUESTIONS: { t: string; dica: string }[] = [
@@ -160,6 +161,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Para cada achado, cada um vota em segredo no celular: desejado ou a evitar. Os votos aparecem todos de uma vez. Todo mundo igual, o achado vai para a ala; deu diferença, vai para Em disputa, e quem discordou defende o voto. Se quiserem, deem um título à exposição e inaugurem.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Para cada achado, cada um vota em segredo no celular, e os votos aparecem todos de uma vez: 1, 2, 3, já! Todo mundo igual, o achado vai direto para a ala. Deu diferença? Conversem por 45 segundos: quem votou diferente defende, e qualquer um pode trocar o voto. No fim vale a maioria; empate vai para Em disputa. Se quiserem, deem um título à exposição e inaugurem.',
   },
 ]
