@@ -56,7 +56,6 @@ export type Input =
   | { kind: 'vote'; id: string; wing: 'want' | 'avoid' }
   | { kind: 'reveal' }
   | { kind: 'nextVote' }
-  | { kind: 'closeVote'; id: string }
   | { kind: 'more' }
 
 export type SentInput = Input & { n: string; at: number }
@@ -161,6 +160,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Para cada achado, cada um vota em segredo no celular, e os votos aparecem todos de uma vez: 1, 2, 3, já! Todo mundo igual, o achado vai direto para a ala. Deu diferença? Conversem por 45 segundos: quem votou diferente defende, e qualquer um pode trocar o voto. No fim vale a maioria; empate vai para Em disputa. Se quiserem, deem um título à exposição e inaugurem.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Para cada achado, cada um vota em segredo no celular, e os votos aparecem todos de uma vez: 1, 2, 3, já! O voto só mostra o que cada um pensa: conversem uns 45 segundos (quem votou diferente defende o voto), e o líder põe o achado na ala que o grupo combinar. Sem acordo, vai para Em disputa. Se quiserem, deem um título à exposição e inaugurem.',
   },
 ]

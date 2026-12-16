@@ -101,7 +101,7 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
       if (placed < dug.length) return { ok: false, why: `Votem em todos os achados (${placed} de ${dug.length})` }
-      if (room.reveal) return { ok: false, why: room.museum?.[room.reveal] ? 'Vejam o resultado e toquem em Próximo' : 'Terminem a conversa do achado' }
+      if (room.reveal) return { ok: false, why: 'Conversem; o líder põe o achado na ala combinada' }
       return { ok: true }
     }
     case 'final':
@@ -161,19 +161,9 @@ export function talkOf(room: { reveal?: string | null; museum?: Record<string, W
   return room.reveal && !room.museum?.[room.reveal] ? room.reveal : null
 }
 
-/** Votes are shown all at once. Everyone the same -> that wing at once; otherwise the group talks first. */
+/** Votes are shown all at once; then the group talks and the leader places the find. */
 function openVotes(s: State, id: string) {
-  const v = Object.values(s.ballots[id] || {})
   s.reveal = id
-  if (v.length && v.every((x) => x === v[0])) s.museum[id] = v[0]
-}
-
-/** End of the talk: the majority wins; a tie goes to Em disputa. */
-function closeVotes(s: State, id: string) {
-  const v = Object.values(s.ballots[id] || {})
-  const want = v.filter((x) => x === 'want').length
-  const avoid = v.length - want
-  s.museum[id] = want > avoid ? 'want' : avoid > want ? 'avoid' : 'dispute'
 }
 
 function apply(s: State, room: Room, uid: string, inp: Input): boolean {
@@ -254,6 +244,14 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       return true
     case 'place':
       if (s.phase !== 'museum' || !s.dug.includes(inp.id)) return false
+      if (inp.id === talkOf(s)) {
+        // after the talk, only the leader puts the find in the agreed wing
+        if (uid !== room.hostId || !inp.wing) return false
+        s.museum[inp.id] = inp.wing
+        s.reveal = null
+        return true
+      }
+      if (!s.museum[inp.id]) return false // not voted on yet
       if (inp.wing) s.museum[inp.id] = inp.wing
       else delete s.museum[inp.id]
       return true
@@ -262,11 +260,9 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       s.note = String(inp.text || '').slice(0, 120)
       return true
     case 'vote': {
-      if (s.phase !== 'museum' || inp.id !== voteTarget(s.dug, s.museum)) return false
-      if (s.reveal && s.reveal !== inp.id) return false
+      if (s.phase !== 'museum' || s.reveal || inp.id !== voteTarget(s.dug, s.museum)) return false
       if (inp.wing !== 'want' && inp.wing !== 'avoid') return false
       s.ballots[inp.id] = { ...(s.ballots[inp.id] || {}), [uid]: inp.wing }
-      if (s.reveal) return true // changing one's mind during the talk
       const ids = Object.keys(room.players || {})
       if (ids.every((p) => s.ballots[inp.id]?.[p])) openVotes(s, inp.id)
       return true
@@ -275,12 +271,6 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       const id = voteTarget(s.dug, s.museum)
       if (s.phase !== 'museum' || s.reveal || !id || uid !== room.hostId || !Object.keys(s.ballots[id] || {}).length) return false
       openVotes(s, id)
-      return true
-    }
-    case 'closeVote': {
-      const id = talkOf(s)
-      if (s.phase !== 'museum' || !id || inp.id !== id) return false
-      closeVotes(s, id)
       return true
     }
     case 'nextVote':

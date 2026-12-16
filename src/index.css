@@ -516,3 +516,8 @@ a { color: var(--tq); }
   .vote-card { width: 140px; margin: 0 auto; }
 }
 @keyframes popin { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* v2.6: leader places the find after the talk */
+.vote-dispute { border: 2px dashed var(--amber, #F2A541); color: var(--amber, #F2A541); background: transparent; }
+.vote-dispute:hover { background: var(--amber, #F2A541); color: #14161a; }
+.votebox.talk .vote-card .piece { cursor: grab; touch-action: none; }
+.votebox.talk .vote-card { overflow: visible; position: relative; z-index: 1; }
