@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import QRCode from 'qrcode'
 import { roomUpdate, sendInput, setupPresence, watchRoom } from './firebase'
-import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, futureText, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
+import { botTick, botsIn, canAdvance, CARD_BY_ID, dugOf, hostTick, isBot, name, newBot, playersByJoin, report, targetFinds, timerSeconds, turnOf } from './game/logic'
 import {
   LAYERS,
   MAX_PLAYERS,
@@ -12,6 +12,7 @@ import {
   type Room,
   type Wing,
   WING_NAMES,
+  PLAQUE_START,
 } from './game/types'
 import { Hat, Logo, Shovel } from './components/Logo'
 import { Ficha, FichaEnterrada, MiniCard } from './components/Ficha'
@@ -274,7 +275,7 @@ function BottomBar({ room, uid, isHost, send }: { room: Room; uid: string; isHos
   if (phase === 'rules' && step === RULES.length - 1) label = 'Ir para o sítio'
   if (phase === 'site') label = 'Terminar escavação'
   if (phase === 'questions' && step === QUESTIONS.length - 1) label = 'Montar o museu'
-  if (phase === 'museum') label = 'Inaugurar o museu'
+  if (phase === 'museum') label = 'Inaugurar a exposição'
   const canBack = (phase === 'rules' && step > 0) || (phase === 'site' && !room.open) || phase === 'questions' || phase === 'museum'
   const lobbyGuest = phase === 'lobby' && !isHost
   const dots =
@@ -750,6 +751,17 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
       <h2>{title}</h2>
       <p className="small">{sub}</p>
       <div className="wing-items">{dug.filter((id) => museum[id] === w).map(piece)}</div>
+      {dug.some((id) => museum[id] === w) && (
+        <Editable
+          className="plaque-edit"
+          label={PLAQUE_START[w]}
+          value={room.plaques?.[w] || ''}
+          rows={3}
+          max={400}
+          placeholder={w === 'dispute' ? '…' : 'como é um dia comum, quem manda, o que mudou…'}
+          onSave={(text) => send({ kind: 'plaque', wing: w, text })}
+        />
+      )}
       {sel && <span className="drop-hint">Toque aqui para pôr o achado nesta ala</span>}
     </div>
   )
@@ -762,7 +774,7 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
       <h1 className="center">Cada achado vai para uma ala</h1>
       {timer}
       <p className="center lead">
-        Arrastem os achados, ou toquem num achado e depois na ala. Decidam juntos: esse futuro é desejado ou é para evitar? Sem acordo, o achado fica Em disputa. Vale mudar de ideia.
+        Arrastem os achados, ou toquem num achado e depois na ala. Decidam juntos: esse futuro é desejado ou é para evitar? Sem acordo, o achado fica Em disputa. Depois, escrevam a plaquinha de cada ala e deem um título para a exposição.
       </p>
       <div className={`tray ${over === 'tray' ? 'over' : ''}`} data-zone="tray" onClick={() => sel && museum[sel] && place(sel, null)}>
         {free.length ? free.map(piece) : <span className="small">Todos os achados já estão no museu.</span>}
@@ -784,42 +796,71 @@ function Museum({ room, send, timer }: { room: Room; send: (i: Input) => void; t
 }
 
 function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
-  const [text, setText] = useState(room.note || '')
-  const [editing, setEditing] = useState(false)
-  const shown = editing ? text : room.note || ''
-  const draft = futureText(room)
   return (
     <div className="notebox">
-      {draft && (
-        <div className="draft">
-          <span className="draft-h">O museu juntou as frases dos achados:</span>
-          <p>{draft}</p>
-          <button className="b sm tq" onClick={() => send({ kind: 'note', text: draft })} disabled={room.note === draft}>
-            {room.note === draft ? 'Está na placa' : room.note ? 'Trocar a placa por este texto' : 'Usar na placa'}
-          </button>
-        </div>
-      )}
-      <label>
-        <span>
-          <b>Placa de inauguração:</b> o futuro de vocês <em>(usem o texto do museu e editem à vontade; sem a placa, o museu não abre)</em>
-        </span>
-        <textarea
-          rows={3}
-          maxLength={600}
-          placeholder="Neste futuro…"
-          value={shown}
-          onFocus={() => {
-            setText(room.note || '')
-            setEditing(true)
-          }}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => {
-            setEditing(false)
-            if (text !== (room.note || '')) send({ kind: 'note', text })
-          }}
-        />
-      </label>
+      <Editable
+        label="Exposição:"
+        hint="deem um título para esse futuro; sem ele, a exposição não abre"
+        value={room.note || ''}
+        rows={1}
+        max={120}
+        placeholder="o título que vocês escolherem"
+        onSave={(text) => send({ kind: 'note', text })}
+      />
     </div>
+  )
+}
+
+/** Text the whole group shares: local while typing, saved on blur. */
+function Editable({
+  label,
+  hint,
+  value,
+  rows,
+  max,
+  placeholder,
+  className,
+  onSave,
+}: {
+  label: string
+  hint?: string
+  value: string
+  rows: number
+  max: number
+  placeholder: string
+  className?: string
+  onSave: (text: string) => void
+}) {
+  const [text, setText] = useState(value)
+  const [editing, setEditing] = useState(false)
+  const shown = editing ? text : value
+  return (
+    <label className={`editable ${className || ''}`} onClick={(e) => e.stopPropagation()}>
+      <span>
+        <b>{label}</b> {hint && <em>({hint})</em>}
+      </span>
+      <textarea
+        rows={rows}
+        maxLength={max}
+        placeholder={placeholder}
+        value={shown}
+        onFocus={() => {
+          setText(value)
+          setEditing(true)
+        }}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => {
+          setEditing(false)
+          if (text !== value) onSave(text)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && rows === 1) {
+            e.preventDefault()
+            ;(e.target as HTMLTextAreaElement).blur()
+          }
+        }}
+      />
+    </label>
   )
 }
 
@@ -836,6 +877,11 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
       <div className={`wing wing-${w} final-wing`}>
         <h2>{title}</h2>
         {ids.length === 0 && <p className="small">Nenhum achado nesta ala.</p>}
+        {room.plaques?.[w] && (
+          <blockquote className="wing-plaque">
+            <span>{PLAQUE_START[w]}</span> {room.plaques[w]}
+          </blockquote>
+        )}
         {ids.map((id) => {
           const c = CARD_BY_ID[id]
           return (
@@ -856,17 +902,12 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
   return (
     <section className="final">
       <Shovel size={70} />
-      <p className="kicker">Museu do Futuro · inaugurado</p>
-      <h1>A exposição de vocês</h1>
+      <p className="kicker">Museu do Futuro · exposição inaugurada</p>
+      <h1>{room.note ? `Exposição: ${room.note}` : 'A exposição de vocês'}</h1>
       <p className="lead">
         Cada objeto aqui nasceu de um sinal que já existe hoje. O futuro que vocês querem começa pelos sinais que escolhem fortalecer, e o que vocês evitam, pelos que
         escolhem enfraquecer.
       </p>
-      {room.note && (
-        <blockquote className={`group-note ${(room.note || '').length > 140 ? 'long' : ''}`}>
-          <span>Placa de inauguração</span>“{room.note}”
-        </blockquote>
-      )}
       <div className="wings">
         {wing('want', WING_NAMES.want)}
         {wing('avoid', WING_NAMES.avoid)}

@@ -23,6 +23,12 @@ export type Player = { name: string; joinedAt: number; online?: boolean }
 
 export type Wing = 'want' | 'avoid' | 'dispute'
 
+export const PLAQUE_START: Record<Wing, string> = {
+  want: 'Neste futuro, vive-se assim:',
+  avoid: 'Neste futuro, vive-se assim:',
+  dispute: 'Aqui não concordamos, porque',
+}
+
 export const WING_NAMES: Record<Wing, string> = {
   want: 'Futuro desejado',
   avoid: 'Futuro a evitar',
@@ -44,6 +50,7 @@ export type Input =
   | { kind: 'again' }
   | { kind: 'restart' }
   | { kind: 'note'; text: string }
+  | { kind: 'plaque'; wing: Wing; text: string }
   | { kind: 'more' }
 
 export type SentInput = Input & { n: string; at: number }
@@ -69,8 +76,10 @@ export type Room = {
   /** when the last tap was applied (robots wait for quiet moments) */
   lastAct?: number
   expedition?: number
-  /** the inauguration plaque: one sentence about the group's future (required to inaugurate) */
+  /** the exhibition title the group writes (required to inaugurate) */
   note?: string
+  /** the little plaque the group writes under each wing that has finds */
+  plaques?: Partial<Record<Wing, string>>
   /** soft timer: when the current countdown started, and what it is for (card:ID, q:N, museum) */
   timerAt?: number
   timerKey?: string
@@ -142,6 +151,6 @@ export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[]
   {
     icon: 'museum',
     t: '3. Decidam juntos o futuro de cada achado',
-    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. O museu junta as frases dos achados num texto sobre esse futuro; editem à vontade e ele vira a placa de inauguração.',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Vocês têm uns 2 minutos. Em cada ala, o grupo escreve a plaquinha: como se vive nesse futuro (ou por que não houve acordo). No fim, deem um título à exposição e inaugurem.',
   },
 ]

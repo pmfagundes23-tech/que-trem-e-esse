@@ -146,7 +146,7 @@ export default function App() {
                 Voltar para a sala {lastRoom}
               </button>
             )}
-            <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
+            <span className="small">2 a 5 arqueólogos, todos juntos · uns 25 minutos · notebook ou celular</span>
             <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
             <p className="vies">O nome é uma homenagem a Minas Gerais e à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
             {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
@@ -212,7 +212,7 @@ function HowTo({ onBack }: { onBack: () => void }) {
     { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Cada um vira um achado na sua vez (de 3 a 5 no total).', art: 'dig' },
     { t: 'Leiam, discutam e mandem pro laboratório', txt: 'Quem virou lê a ficha em voz alta. Discutam que trem é esse; um cronômetro de 45 segundos ajuda no ritmo. Depois, o laboratório do C14 entrega o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
     { t: 'Conversem', txt: 'Cinco perguntas ajudam a imaginar como era viver nesse futuro. É tudo por voz: ninguém precisa escrever.' },
-    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro desejado ou Futuro a evitar; sem acordo, vai para Em disputa. O museu junta as frases dos achados num texto; editem e ele vira a placa de inauguração.', art: 'museum' },
+    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro desejado ou Futuro a evitar; sem acordo, vai para Em disputa. Em cada ala, escrevam a plaquinha: como se vive nesse futuro. No fim, deem um título e inaugurem a exposição.', art: 'museum' },
   ]
   return (
     <section className="howto">

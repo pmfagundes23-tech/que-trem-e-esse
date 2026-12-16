@@ -16,6 +16,7 @@ import {
   type Room,
   type Wing,
   WING_NAMES,
+  PLAQUE_START,
 } from './types'
 
 export type Updates = Record<string, unknown>
@@ -98,7 +99,9 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
       if (placed < dug.length) return { ok: false, why: `Ponham todos os achados numa ala (${placed} de ${dug.length})` }
-      if (!(room.note || '').trim()) return { ok: false, why: 'Escrevam a placa de inauguração' }
+      const used = (['want', 'avoid', 'dispute'] as Wing[]).filter((w) => dug.some((id) => room.museum?.[id] === w))
+      if (used.some((w) => !(room.plaques?.[w] || '').trim())) return { ok: false, why: 'Escrevam a plaquinha de cada ala' }
+      if (!(room.note || '').trim()) return { ok: false, why: 'Deem um título para a exposição' }
       return { ok: true }
     }
     case 'final':
@@ -120,6 +123,7 @@ type State = {
   sites: Record<string, string[]>
   expedition: number
   note: string
+  plaques: Partial<Record<Wing, string>>
   timerAt: number
   timerKey: string
 }
@@ -137,6 +141,7 @@ function stateOf(room: Room): State {
     sites: room.sites || newSites(),
     expedition: room.expedition || 1,
     note: room.note || '',
+    plaques: { ...(room.plaques || {}) },
     timerAt: room.timerAt || 0,
     timerKey: room.timerKey || '',
   }
@@ -151,7 +156,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
   switch (inp.kind) {
     case 'next': {
       if (inp.phase !== s.phase || (inp.step || 0) !== s.step) return false
-      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum, note: s.note } as Room
+      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum, note: s.note, plaques: s.plaques } as Room
       if (!canAdvance(fake).ok) return false
       if (s.phase === 'lobby') {
         if (uid !== room.hostId) return false
@@ -225,7 +230,11 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       return true
     case 'note':
       if (s.phase !== 'museum' && s.phase !== 'final') return false
-      s.note = String(inp.text || '').slice(0, 600)
+      s.note = String(inp.text || '').slice(0, 120)
+      return true
+    case 'plaque':
+      if (s.phase !== 'museum' || !['want', 'avoid', 'dispute'].includes(inp.wing)) return false
+      s.plaques[inp.wing] = String(inp.text || '').slice(0, 400)
       return true
     case 'restart':
     case 'again':
@@ -242,6 +251,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
         sites: newSites(),
         expedition: s.expedition + 1,
         note: '',
+        plaques: {},
         timerKey: '',
         timerAt: 0,
       })
@@ -262,6 +272,7 @@ function writeState(s: State, u: Updates) {
   u.sites = s.sites
   u.expedition = s.expedition
   u.note = s.note
+  u.plaques = s.plaques
   u.timerAt = s.timerAt
   u.timerKey = s.timerKey
 }
@@ -342,26 +353,6 @@ export function botTick(room: Room, now: number): Updates | null {
   return u
 }
 
-// ---------- the museum writes a first draft of the plaque ----------
-
-function joinPt(items: string[]) {
-  if (items.length <= 1) return items.join('')
-  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`
-}
-
-export function futureText(room: Room): string {
-  const dug = dugOf(room)
-  const of = (w: Wing) => dug.filter((id) => room.museum?.[id] === w).map((id) => CARD_BY_ID[id].frase)
-  const parts: string[] = []
-  const want = of('want')
-  const avoid = of('avoid')
-  const dispute = of('dispute')
-  if (want.length) parts.push(`Neste futuro desejado, ${joinPt(want)}.`)
-  if (avoid.length) parts.push(`Neste futuro a evitar, ${joinPt(avoid)}.`)
-  if (dispute.length) parts.push(`Ainda em disputa: ${joinPt(dispute)}.`)
-  return parts.join(' ')
-}
-
 // ---------- report ----------
 
 export function report(room: Room): string {
@@ -373,6 +364,7 @@ export function report(room: Room): string {
   const want = dug.filter((id) => room.museum?.[id] === 'want')
   const avoid = dug.filter((id) => room.museum?.[id] === 'avoid')
   const dispute = dug.filter((id) => room.museum?.[id] === 'dispute')
+  const plq = (w: Wing) => (room.plaques?.[w] ? [`${PLAQUE_START[w]} ${room.plaques[w]}`] : [])
   const who = playersByJoin(room)
     .map(([, p]) => p.name)
     .join(', ')
@@ -381,13 +373,15 @@ export function report(room: Room): string {
     `Sala ${room.code} · arqueólogos: ${who}`,
     room.layer ? `Camada escavada: ${room.layer}` : '',
     '',
-    ...(room.note ? [`PLACA DE INAUGURAÇÃO: ${room.note}`, ''] : []),
+    ...(room.note ? [`EXPOSIÇÃO: ${room.note}`, ''] : []),
     `MUSEU DO FUTURO · ${WING_NAMES.want}`,
+    ...(plq('want')),
     ...(want.length ? want.map(line) : ['(vazia)']),
     '',
     `MUSEU DO FUTURO · ${WING_NAMES.avoid}`,
+    ...(plq('avoid')),
     ...(avoid.length ? avoid.map(line) : ['(vazia)']),
-    ...(dispute.length ? ['', `MUSEU DO FUTURO · ${WING_NAMES.dispute}`, ...dispute.map(line)] : []),
+    ...(dispute.length ? ['', `MUSEU DO FUTURO · ${WING_NAMES.dispute}`, ...plq('dispute'), ...dispute.map(line)] : []),
     '',
     'Perguntas que guiaram a conversa:',
     ...QUESTIONS.map((q, i) => `${i + 1}. ${q.t}`),
