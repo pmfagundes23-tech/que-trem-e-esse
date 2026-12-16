@@ -127,8 +127,8 @@ export default function App() {
         {view === 'home' && (
           <>
             <p className="welcome">
-              Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Desenterrem os achados, datem com <b>Carbono 14</b> e decidam
-              juntos o que merece ir para o museu.
+              Ano 3000. Vocês são arqueólogos escavando o que a nossa época deixou enterrado. Desenterrem 5 achados, mandem pro laboratório do <b>C14</b> e decidam
+              juntos o que é futuro desejado e o que é futuro a evitar.
             </p>
             <div className="btns">
               <button className="b am" onClick={() => { setError(''); setView('create') }}>
@@ -148,7 +148,7 @@ export default function App() {
             )}
             <span className="small">2 a 5 arqueólogos, todos juntos · uns 15 minutos · notebook ou celular</span>
             <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
-            <p className="vies">O nome é um carinho à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
+            <p className="vies">O nome é uma homenagem a Minas Gerais e à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
             {new URLSearchParams(location.search).has('teste') && <span className="test-tag">Modo de teste: crie a expedição e adicione robôs</span>}
           </>
         )}
@@ -209,15 +209,15 @@ function HowTo({ onBack }: { onBack: () => void }) {
   const steps: { t: string; txt: string; art?: 'dig' | 'c14' | 'museum' }[] = [
     { t: 'Quem conduz cria a expedição', txt: 'Toque em Criar expedição e mostre o código, o QR code ou o link para a turma. Funciona no notebook e no celular.' },
     { t: 'A turma entra', txt: 'Cada pessoa aponta a câmera para o QR code ou abre o link e digita só o nome. De 2 a 5 arqueólogos, todos juntos, sem turnos.' },
-    { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Desenterrem de 3 a 5 achados.', art: 'dig' },
-    { t: 'Leiam e datem com Carbono 14', txt: 'Leiam a ficha em voz alta e tentem adivinhar o que era. O Carbono 14 revela o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
+    { t: 'Escolham uma camada e cavem', txt: 'O solo tem quatro camadas: 2100, 2200, 2300 e 2500. Quanto mais funda, mais distante o futuro. Virem 5 achados.', art: 'dig' },
+    { t: 'Leiam, discutam e mandem pro laboratório', txt: 'O jogo sorteia quem lê cada ficha em voz alta. Discutam que trem é esse. Depois, o laboratório do C14 entrega o sinal real, do nosso tempo, que deu origem ao achado.', art: 'c14' },
     { t: 'Conversem', txt: 'Cinco perguntas ajudam a imaginar como era viver nesse futuro. É tudo por voz: ninguém precisa escrever.' },
-    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro que queremos ou Futuro que evitamos. No fim, dá para copiar o relatório da escavação.', art: 'museum' },
+    { t: 'Montem o Museu do Futuro', txt: 'Arrastem cada achado para Futuro desejado ou Futuro a evitar; sem acordo, vai para Em disputa. Para inaugurar, escrevam a placa: o futuro de vocês numa frase.', art: 'museum' },
   ]
   return (
     <section className="howto">
       <h2>Como jogar</h2>
-      <p className="small">Uns 15 minutos. O botão Avançar fica sempre embaixo; ↺ Recomeçar e Sair ficam no topo.</p>
+      <p className="small">Uns 25 minutos. O botão Avançar fica sempre embaixo; ↺ Recomeçar e Sair ficam no topo.</p>
       <ol>
         {steps.map((s, i) => (
           <li key={i}>

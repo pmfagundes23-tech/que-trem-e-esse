@@ -7,12 +7,12 @@ import {
   LAYERS,
   MAX_FINDS,
   MAX_PLAYERS,
-  MIN_FINDS,
   QUESTIONS,
   RULES,
   type Input,
   type Room,
   type Wing,
+  WING_NAMES,
 } from './game/types'
 import { Logo, Shovel } from './components/Logo'
 import { Ficha, FichaEnterrada, MiniCard } from './components/Ficha'
@@ -391,8 +391,8 @@ export function RuleArt({ kind }: { kind: 'dig' | 'c14' | 'museum' }) {
     <svg viewBox="0 0 240 160" className="rule-art" aria-hidden="true">
       <rect x="10" y="20" width="100" height="120" rx="10" fill="rgba(63,193,201,.1)" stroke="#3FC1C9" strokeWidth="2" />
       <rect x="130" y="20" width="100" height="120" rx="10" fill="rgba(229,143,122,.1)" stroke="#e58f7a" strokeWidth="2" />
-      <text x="60" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#3FC1C9">queremos</text>
-      <text x="180" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#e58f7a">evitamos</text>
+      <text x="60" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#3FC1C9">desejado</text>
+      <text x="180" y="40" textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="#e58f7a">a evitar</text>
       <rect x="35" y="58" width="50" height="34" rx="4" fill="#3A3F47" />
       <rect x="155" y="58" width="50" height="34" rx="4" fill="#3A3F47" />
       <rect x="95" y="96" width="50" height="34" rx="4" fill="#3A3F47" stroke="#F2A541" strokeWidth="2" transform="rotate(-8 120 113)">
@@ -504,26 +504,30 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
               <div className="progress-h">
                 <span>Achados virados</span>
                 <b>
-                  {dug.length} de {MIN_FINDS} a {MAX_FINDS}
+                  {dug.length} de {MAX_FINDS}
                 </b>
               </div>
               <div className="segs">
                 {Array.from({ length: MAX_FINDS }, (_, i) => (
-                  <i key={i} className={i < dug.length ? 'on' : i >= MIN_FINDS ? 'opt' : ''} />
+                  <i key={i} className={i < dug.length ? 'on' : ''} />
                 ))}
               </div>
             </div>
             <div className="hint-box">
               {open ? (
                 <>
-                  <b>{name(room, open.by)}</b> {open.dated ? 'datou o achado.' : 'está desenterrando um achado.'}
+                  {open.dated ? (
+                    <>O laudo do C14 chegou. Conversem e voltem ao sítio.</>
+                  ) : (
+                    <>
+                      <b>{open.reader === uid ? 'Você' : name(room, open.reader || open.by)}</b> lê a ficha em voz alta.
+                    </>
+                  )}
                 </>
               ) : full ? (
-                <>Cinco achados é o máximo. Toquem em Terminar escavação.</>
-              ) : dug.length >= MIN_FINDS ? (
-                <>Já dá para terminar. Querem cavar mais um? Toquem num “?”.</>
+                <>Os 5 achados estão fora da terra. Toquem em Terminar escavação.</>
               ) : (
-                <>Qualquer um pode tocar num “?” da camada {layer}. Leiam a ficha em voz alta.</>
+                <>Qualquer um pode tocar num “?” da camada {layer}. O jogo sorteia quem lê cada ficha.</>
               )}
             </div>
             {dug.length > 0 && (
@@ -560,9 +564,10 @@ function Site({ room, uid, send }: { room: Room; uid: string; send: (i: Input) =
               card={openCard}
               dated={open.dated}
               by={open.by === uid ? 'você' : name(room, open.by)}
+              reader={open.reader ? (open.reader === uid ? 'Você' : name(room, open.reader)) : undefined}
               onDate={() => send({ kind: 'date', id: open.id })}
               onClose={() => send({ kind: 'close' })}
-              closeLabel={open.dated ? 'Voltar ao sítio' : 'Fechar sem datar'}
+              closeLabel={open.dated ? 'Voltar ao sítio' : 'Fechar por enquanto'}
             />
           </div>
         </div>
@@ -647,7 +652,7 @@ function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
     if (!drag) return
     if (drag.moved) {
       const z = zoneAt(e.clientX, e.clientY)
-      if (z === 'want' || z === 'avoid') place(drag.id, z)
+      if (z === 'want' || z === 'avoid' || z === 'dispute') place(drag.id, z)
       else if (z === 'tray') place(drag.id, null)
     } else setSel((s) => (s === drag.id ? null : drag.id))
     setDrag(null)
@@ -703,14 +708,15 @@ function Museum({ room, send }: { room: Room; send: (i: Input) => void }) {
       <p className="kicker">Museu do Futuro</p>
       <h1 className="center">Cada achado vai para uma ala</h1>
       <p className="center lead">
-        Arrastem os achados, ou toquem num achado e depois na ala. Em qual futuro vocês querem viver? Vale mudar de ideia quantas vezes quiserem.
+        Arrastem os achados, ou toquem num achado e depois na ala. Decidam juntos: esse futuro é desejado ou é para evitar? Sem acordo, o achado fica Em disputa. Vale mudar de ideia.
       </p>
       <div className={`tray ${over === 'tray' ? 'over' : ''}`} data-zone="tray" onClick={() => sel && museum[sel] && place(sel, null)}>
         {free.length ? free.map(piece) : <span className="small">Todos os achados já estão no museu.</span>}
       </div>
       <div className="wings">
-        {wing('want', 'Futuro que queremos', 'o que vale a pena ajudar a existir')}
-        {wing('avoid', 'Futuro que evitamos', 'o que precisamos impedir desde já')}
+        {wing('want', WING_NAMES.want, 'o que vale a pena ajudar a existir')}
+        {wing('avoid', WING_NAMES.avoid, 'o que precisamos impedir desde já')}
+        {wing('dispute', WING_NAMES.dispute, 'o grupo não chegou a um acordo, e tudo bem')}
       </div>
       <NoteBox room={room} send={send} />
       {dc && drag && (
@@ -730,11 +736,11 @@ function NoteBox({ room, send }: { room: Room; send: (i: Input) => void }) {
   return (
     <label className="notebox">
       <span>
-        O futuro do grupo, numa frase <em>(opcional: conversem e, se quiserem, alguém anota)</em>
+        <b>Placa de inauguração:</b> o futuro de vocês numa frase <em>(conversem e alguém anota; sem a placa, o museu não abre)</em>
       </span>
       <input
         maxLength={200}
-        placeholder="Ex.: um futuro em que…"
+        placeholder="Neste futuro…"
         value={shown}
         onFocus={() => {
           setText(room.note || '')
@@ -794,12 +800,13 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
       </p>
       {room.note && (
         <blockquote className="group-note">
-          <span>O futuro do grupo</span>“{room.note}”
+          <span>Placa de inauguração</span>“{room.note}”
         </blockquote>
       )}
       <div className="wings">
-        {wing('want', 'Futuro que queremos')}
-        {wing('avoid', 'Futuro que evitamos')}
+        {wing('want', WING_NAMES.want)}
+        {wing('avoid', WING_NAMES.avoid)}
+        {dug.some((id) => room.museum?.[id] === 'dispute') && wing('dispute', WING_NAMES.dispute)}
       </div>
       <div className="btns">
         <button
@@ -818,7 +825,7 @@ function Final({ room, isHost, onLeave }: { room: Room; isHost: boolean; onLeave
         </button>
       </div>
       <p className="vies">Futuros imaginados com viés de fábrica. Use com senso crítico e muita imaginação.</p>
-      <p className="vies">O nome é um carinho à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
+      <p className="vies">O nome é uma homenagem a Minas Gerais e à PUC Minas, onde este jogo nasceu como trabalho final. Em Minas, “trem” é qualquer coisa, inclusive um achado do futuro.</p>
       <p className="small">O relatório traz os achados, os sinais de hoje e as fontes. Dá para colar num e-mail ou no trabalho.</p>
       {viewer}
     </section>

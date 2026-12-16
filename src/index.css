@@ -432,3 +432,21 @@ a { color: var(--tq); }
 .howto li .rule-art { width: 110px; }
 .howto-n { width: 30px; height: 30px; border-radius: 50%; background: var(--tq); color: #06272a; display: grid; place-items: center; font-weight: 600; }
 @media (max-width: 560px) { .howto li { grid-template-columns: 30px 1fr; } .howto li .rule-art { display: none; } }
+
+/* v2.1: leitor da vez, laboratório do C14, ala Em disputa */
+.ficha-reader { margin: 8px 18px 0; padding: 8px 12px; border-radius: 10px; background: rgba(242, 165, 65, 0.12); border: 1px solid rgba(242, 165, 65, 0.5); font-size: 14px; color: var(--ink); }
+.ficha-reader b { color: var(--amber); }
+.lab { margin: 14px; padding: 22px 16px; border-radius: 12px; border: 1px dashed var(--tq); color: var(--tq); font-weight: 600; display: flex; align-items: center; gap: 12px; justify-content: center; }
+.lab-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--tq); animation: labpulse 0.6s ease-in-out infinite alternate; }
+@keyframes labpulse { from { opacity: 0.25; transform: scale(0.7); } to { opacity: 1; transform: scale(1.2); } }
+.laudo { position: relative; }
+.c14-stamp { position: absolute; top: -12px; right: 14px; border: 2px solid var(--amber); color: var(--amber); background: var(--deep); padding: 3px 10px; border-radius: 6px; font: 700 13px/1 'IBM Plex Mono', monospace; letter-spacing: 1px; transform: rotate(-6deg); animation: stampin 0.35s ease-out; }
+@keyframes stampin { from { transform: rotate(-6deg) scale(2.2); opacity: 0; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+.museum .wings { grid-template-columns: 1fr 1fr 1fr; }
+.final .wings:has(.wing-dispute) { grid-template-columns: 1fr 1fr 1fr; }
+.wing-dispute { border: 2px dashed var(--amber); background: rgba(242, 165, 65, 0.05); }
+.wing-dispute h2 { color: var(--amber); }
+@media (max-width: 760px) {
+  .museum .wings, .final .wings:has(.wing-dispute) { grid-template-columns: 1fr; }
+}
+.notebox b { color: var(--amber); }

@@ -14,6 +14,7 @@ import {
   type Phase,
   type Room,
   type Wing,
+  WING_NAMES,
 } from './types'
 
 export type Updates = Record<string, unknown>
@@ -64,11 +65,13 @@ export function canAdvance(room: Room): { ok: boolean; why?: string } {
     }
     case 'site':
       if (room.open) return { ok: false, why: 'Fechem a ficha aberta primeiro' }
-      if (dug.length < MIN_FINDS) return { ok: false, why: `Desenterrem pelo menos ${MIN_FINDS} achados (${dug.length} de ${MIN_FINDS})` }
+      if (dug.length < MIN_FINDS) return { ok: false, why: `Virem ${MIN_FINDS} achados (${dug.length} de ${MIN_FINDS})` }
       return { ok: true }
     case 'museum': {
       const placed = dug.filter((id) => room.museum?.[id]).length
-      return placed === dug.length ? { ok: true } : { ok: false, why: `Ponham todos os achados numa ala (${placed} de ${dug.length})` }
+      if (placed < dug.length) return { ok: false, why: `Ponham todos os achados numa ala (${placed} de ${dug.length})` }
+      if (!(room.note || '').trim()) return { ok: false, why: 'Escrevam a placa de inauguração' }
+      return { ok: true }
     }
     case 'final':
       return { ok: false }
@@ -83,6 +86,7 @@ type State = {
   layer: Layer | null
   dug: string[]
   dugBy: Record<string, string>
+  readBy: Record<string, string>
   open: OpenCard | null
   museum: Record<string, Wing>
   sites: Record<string, string[]>
@@ -97,6 +101,7 @@ function stateOf(room: Room): State {
     layer: room.layer || null,
     dug: dugOf(room),
     dugBy: { ...(room.dugBy || {}) },
+    readBy: { ...(room.readBy || {}) },
     open: room.open ? { ...room.open } : null,
     museum: { ...(room.museum || {}) },
     sites: room.sites || newSites(),
@@ -105,11 +110,21 @@ function stateOf(room: Room): State {
   }
 }
 
+/** Draw who reads the ficha aloud: someone who has read the least so far, at random among them. */
+function pickReader(room: Room, readBy: Record<string, string>): string {
+  const ids = playersByJoin(room).map(([id]) => id)
+  if (!ids.length) return room.hostId
+  const count = (id: string) => Object.values(readBy).filter((r) => r === id).length
+  const min = Math.min(...ids.map(count))
+  const pool = ids.filter((id) => count(id) === min)
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
 function apply(s: State, room: Room, uid: string, inp: Input): boolean {
   switch (inp.kind) {
     case 'next': {
       if (inp.phase !== s.phase || (inp.step || 0) !== s.step) return false
-      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum } as Room
+      const fake = { ...room, phase: s.phase, dug: s.dug, open: s.open, museum: s.museum, note: s.note } as Room
       if (!canAdvance(fake).ok) return false
       if (s.phase === 'lobby') {
         if (uid !== room.hostId) return false
@@ -159,7 +174,8 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       if (!s.sites[s.layer]?.includes(inp.id) || s.dug.includes(inp.id) || s.dug.length >= MAX_FINDS) return false
       s.dug.push(inp.id)
       s.dugBy[inp.id] = uid
-      s.open = { id: inp.id, by: uid }
+      s.readBy[inp.id] = pickReader(room, s.readBy)
+      s.open = { id: inp.id, by: uid, reader: s.readBy[inp.id] }
       return true
     }
     case 'date':
@@ -172,7 +188,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
       return true
     case 'reopen':
       if (s.phase !== 'site' || s.open || !s.dug.includes(inp.id)) return false
-      s.open = { id: inp.id, by: s.dugBy[inp.id] || uid, dated: true }
+      s.open = { id: inp.id, by: s.dugBy[inp.id] || uid, dated: true, reader: s.readBy[inp.id] }
       return true
     case 'place':
       if (s.phase !== 'museum' || !s.dug.includes(inp.id)) return false
@@ -192,6 +208,7 @@ function apply(s: State, room: Room, uid: string, inp: Input): boolean {
         layer: null,
         dug: [],
         dugBy: {},
+        readBy: {},
         open: null,
         museum: {},
         sites: newSites(),
@@ -209,6 +226,7 @@ function writeState(s: State, u: Updates) {
   u.layer = s.layer
   u.dug = s.dug
   u.dugBy = s.dugBy
+  u.readBy = s.readBy
   u.open = s.open
   u.museum = s.museum
   u.sites = s.sites
@@ -237,7 +255,7 @@ export function hostTick(room: Room, now: number): Updates | null {
 }
 
 export function startRoomFields(): Updates {
-  return { sites: newSites(), dug: [], dugBy: {}, museum: {}, open: null, layer: null, expedition: 1 }
+  return { sites: newSites(), dug: [], dugBy: {}, readBy: {}, museum: {}, open: null, layer: null, expedition: 1 }
 }
 
 // ---------- robots (test mode) ----------
@@ -274,7 +292,8 @@ export function botTick(room: Room, now: number): Updates | null {
     }
   } else if (room.phase === 'museum') {
     const free = dug.filter((id) => !room.museum?.[id])
-    if (free.length) inp = { kind: 'place', id: free[0], wing: Math.random() < 0.5 ? 'want' : 'avoid' }
+    const wings: Wing[] = ['want', 'avoid', 'dispute']
+    if (free.length) inp = { kind: 'place', id: free[0], wing: wings[Math.floor(Math.random() * wings.length)] }
   }
   if (!inp) return { lastAct: now }
   const fake: Room = { ...room, input: { [bot]: { ...inp, n: `b${now}`, at: now } } }
@@ -294,6 +313,7 @@ export function report(room: Room): string {
   }
   const want = dug.filter((id) => room.museum?.[id] === 'want')
   const avoid = dug.filter((id) => room.museum?.[id] === 'avoid')
+  const dispute = dug.filter((id) => room.museum?.[id] === 'dispute')
   const who = playersByJoin(room)
     .map(([, p]) => p.name)
     .join(', ')
@@ -302,12 +322,13 @@ export function report(room: Room): string {
     `Sala ${room.code} · arqueólogos: ${who}`,
     room.layer ? `Camada escavada: ${room.layer}` : '',
     '',
-    'MUSEU DO FUTURO · Ala do futuro que queremos',
+    ...(room.note ? [`PLACA DE INAUGURAÇÃO: ${room.note}`, ''] : []),
+    `MUSEU DO FUTURO · ${WING_NAMES.want}`,
     ...(want.length ? want.map(line) : ['(vazia)']),
     '',
-    'MUSEU DO FUTURO · Ala do futuro que evitamos',
+    `MUSEU DO FUTURO · ${WING_NAMES.avoid}`,
     ...(avoid.length ? avoid.map(line) : ['(vazia)']),
-    ...(room.note ? ['', `O futuro do grupo: ${room.note}`] : []),
+    ...(dispute.length ? ['', `MUSEU DO FUTURO · ${WING_NAMES.dispute}`, ...dispute.map(line)] : []),
     '',
     'Perguntas que guiaram a conversa:',
     ...QUESTIONS.map((q, i) => `${i + 1}. ${q.t}`),

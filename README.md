@@ -9,7 +9,7 @@ React + Vite + TypeScript, Firebase Realtime Database com login anônimo, public
 3. Com 2 a 5 arqueólogos, toque em **Começar a expedição**. Daí em diante não há turnos: qualquer um pode tocar em **Avançar**, escolher a camada, cavar, datar e montar o museu.
 
 ## Fluxo (versão 2)
-Regras em 3 telas → corte do solo com as camadas 2100, 2200, 2300 e 2500 (8 achados cada, embaralhados) → o grupo escolhe a camada e desenterra de 3 a 5 achados; cada ficha abre para todos, e o **Carbono 14** revela o sinal de hoje com a fonte → 5 perguntas para imaginar o futuro (conversa por voz, sem digitar) → museu: arrastar (ou tocar) cada achado para **Futuro que queremos** ou **Futuro que evitamos** → exposição final com relatório para copiar. Música ambiente e efeitos gerados no navegador, com botão ♪ para desligar.
+Regras em 3 telas → corte do solo com as camadas 2100, 2200, 2300 e 2500 (8 achados cada, embaralhados) → o grupo escolhe a camada e vira 5 achados; cada ficha abre para todos, o jogo sorteia quem lê em voz alta, e o botão **Mandar pro laboratório (C14)** revela o sinal de hoje com a fonte → 5 perguntas para imaginar o futuro (conversa por voz, sem digitar) → museu: arrastar (ou tocar) cada achado para **Futuro desejado**, **Futuro a evitar** ou **Em disputa**, e escrever a placa de inauguração (obrigatória) → exposição final com relatório para copiar. Música ambiente e efeitos gerados no navegador, com botão ♪ para desligar.
 As fichas estão em `src/data/cards.json`; as fotos entram em `public/cards/NNN.jpg` (sem a foto, aparece uma imagem provisória).
 
 ## Modo de teste com robôs

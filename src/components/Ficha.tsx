@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Card, Layer } from '../game/types'
 import { Shovel } from './Logo'
 
@@ -48,6 +48,7 @@ export function Ficha({
   card,
   dated,
   by,
+  reader,
   onDate,
   onClose,
   closeLabel = 'Voltar ao sítio',
@@ -55,12 +56,26 @@ export function Ficha({
   card: Card
   dated?: boolean
   by?: string
+  reader?: string
   onDate?: () => void
   onClose?: () => void
   closeLabel?: string
 }) {
   const [verFicha, setVerFicha] = useState(false)
-  const showPaper = !dated || verFicha
+  // suspense: when the ficha goes to the lab while open, everyone waits ~2 s for the laudo
+  const [lab, setLab] = useState(false)
+  const wasDated = useRef(!!dated)
+  useEffect(() => {
+    if (dated && !wasDated.current) {
+      setLab(true)
+      const t = setTimeout(() => setLab(false), 2200)
+      wasDated.current = true
+      return () => clearTimeout(t)
+    }
+    wasDated.current = !!dated
+  }, [dated])
+  const showLaudo = dated && !lab
+  const showPaper = !showLaudo || verFicha
   return (
     <article className={`ficha ${dated ? 'is-dated' : ''}`}>
       <header className="ficha-h">
@@ -77,10 +92,21 @@ export function Ficha({
       <div className="ficha-main">
       <h2 className="ficha-nome">{card.nome}</h2>
       {by && <p className="ficha-by">desenterrado por {by}</p>}
-      {dated && (
+      {reader && !dated && (
+        <p className="ficha-reader">
+          <b>{reader}</b> lê a ficha em voz alta
+        </p>
+      )}
+      {lab && (
+        <div className="lab" role="status">
+          <span className="lab-dot" />
+          Analisando no laboratório do C14…
+        </div>
+      )}
+      {showLaudo && (
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={!verFicha} className={!verFicha ? 'on' : ''} onClick={() => setVerFicha(false)}>
-            Laudo Carbono 14
+            Laudo C14
           </button>
           <button role="tab" aria-selected={verFicha} className={verFicha ? 'on' : ''} onClick={() => setVerFicha(true)}>
             Ficha do achado
@@ -102,10 +128,11 @@ export function Ficha({
           </div>
         </div>
       )}
-      {dated && !verFicha && (
+      {showLaudo && !verFicha && (
         <div className="laudo">
+          <span className="c14-stamp" aria-hidden="true">LAUDO C14</span>
           <div className="laudo-h">
-            <span>Laudo Carbono 14</span>
+            <span>Carbono 14 · de onde veio esse trem</span>
             <span className="laudo-ano">{card.ano ? `sinal datado de ${card.ano}` : 'sinal do seu tempo'}</span>
           </div>
           <p className="laudo-big">Isso já começou a existir no seu tempo.</p>
@@ -122,7 +149,7 @@ export function Ficha({
         <div className="ficha-actions">
           {!dated && onDate && (
             <button className="b tq-fill big" onClick={onDate}>
-              Datar com Carbono 14
+              Mandar pro laboratório (C14)
             </button>
           )}
           {onClose && (

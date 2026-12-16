@@ -19,10 +19,16 @@ export type Phase = 'lobby' | 'rules' | 'site' | 'questions' | 'museum' | 'final
 
 export type Player = { name: string; joinedAt: number; online?: boolean }
 
-export type Wing = 'want' | 'avoid'
+export type Wing = 'want' | 'avoid' | 'dispute'
+
+export const WING_NAMES: Record<Wing, string> = {
+  want: 'Futuro desejado',
+  avoid: 'Futuro a evitar',
+  dispute: 'Em disputa',
+}
 
 /** Ficha open for everyone: who dug it and whether it was dated already. */
-export type OpenCard = { id: string; by: string; dated?: boolean }
+export type OpenCard = { id: string; by: string; dated?: boolean; reader?: string }
 
 export type Input =
   | { kind: 'next'; phase: Phase; step: number }
@@ -53,12 +59,14 @@ export type Room = {
   sites?: Record<string, string[]>
   dug?: string[]
   dugBy?: Record<string, string>
+  /** who was drawn to read each ficha aloud */
+  readBy?: Record<string, string>
   open?: OpenCard | null
   museum?: Record<string, Wing>
   /** when the last tap was applied (robots wait for quiet moments) */
   lastAct?: number
   expedition?: number
-  /** optional line the group writes about the future it wants */
+  /** the inauguration plaque: one sentence about the group's future (required to inaugurate) */
   note?: string
 }
 
@@ -83,7 +91,7 @@ export const LAYER_INFO: Record<Layer, { nota: string; texto: string }> = {
   },
 }
 
-export const MIN_FINDS = 3
+export const MIN_FINDS = 5
 export const MAX_FINDS = 5
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 5
@@ -114,17 +122,17 @@ export const QUESTIONS: { t: string; dica: string }[] = [
 export const RULES: { t: string; txt: string; icon: 'dig' | 'c14' | 'museum' }[] = [
   {
     icon: 'dig',
-    t: '1. Escolham uma camada e cavem',
-    txt: 'Quanto mais funda, mais distante e estranho o futuro. Qualquer um pode tocar num achado enterrado. Desenterrem de 3 a 5, no ritmo da conversa.',
+    t: '1. Escolham uma camada e virem 5 achados',
+    txt: 'Quanto mais funda a camada, mais distante e estranho o futuro. O grupo cava numa camada só. Qualquer um pode tocar num achado enterrado.',
   },
   {
     icon: 'c14',
-    t: '2. Olhem, conversem, datem',
-    txt: 'Leiam a ficha em voz alta e tentem adivinhar o que era. Depois toquem em Carbono 14: ele mostra o sinal real, do seu tempo, que deu origem ao objeto.',
+    t: '2. A cada achado, discutam o cenário',
+    txt: 'O jogo sorteia quem lê a ficha em voz alta. Discutam: que trem é esse, como vivia quem usava, o que aconteceu antes. Depois mandem pro laboratório: o C14 entrega o sinal de hoje que deu origem ao achado.',
   },
   {
     icon: 'museum',
-    t: '3. Imaginem e montem o museu',
-    txt: 'Cinco perguntas ajudam a imaginar esse mundo. No fim, arrastem cada achado para uma ala: o futuro que queremos ou o futuro que evitamos. O que cada um quer ou não quer, vocês dizem em voz alta.',
+    t: '3. Decidam juntos o futuro de cada achado',
+    txt: 'Depois de cinco perguntas para imaginar esse mundo, cada achado vai para uma ala do museu: Futuro desejado ou Futuro a evitar. Se não houver acordo, vai para Em disputa. Para inaugurar, o grupo escreve a placa: o futuro de vocês numa frase.',
   },
 ]
